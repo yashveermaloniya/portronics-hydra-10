@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 import threading
 import time
 import tkinter as tk
@@ -32,7 +33,14 @@ OK = "#4ade80"
 KEY_OFF = "#0b0d12"
 KEY_EDGE = "#2b3140"
 
-PROFILE_DIR = Path(__file__).resolve().parent / "profiles"
+def _app_dir() -> Path:
+    """Folder next to the script, or next to the .exe when frozen."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+PROFILE_DIR = _app_dir() / "profiles"
 
 
 # --------------------------------------------------------------------------

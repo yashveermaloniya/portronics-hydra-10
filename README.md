@@ -42,6 +42,25 @@ python -m pip install -r requirements.txt
 Core needs only `hidapi`. `Pillow`, `numpy`, and `soundcard` enable the optional
 screen-sync and music-reactive effects.
 
+### Double-click launcher
+
+- `Launch Hydra 10 RGB.cmd` starts the GUI with `pythonw`, so no console window
+  appears.
+- `Hydra 10 RGB.lnk` (created in the project folder and on the Desktop) does the
+  same and uses the project icon.
+
+### Standalone executable
+
+```powershell
+py -3.12 -m pip install pyinstaller
+py -3.12 -m PyInstaller --noconfirm --clean --onefile --windowed ^
+  --name Hydra10RGB --collect-all hid --collect-all soundcard gui.py
+```
+
+The result is `dist/Hydra10RGB.exe`. Some managed Windows machines enable
+**Smart App Control**, which blocks unsigned executables; use the `.cmd`/`.lnk`
+launcher there instead.
+
 ---
 
 ## Safety model

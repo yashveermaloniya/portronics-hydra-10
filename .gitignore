@@ -12,6 +12,12 @@ tools/discovery_raw.json
 # User lighting profiles
 profiles/
 
+# PyInstaller build output
+build/
+dist/
+*.spec
+*.lnk
+
 # Editor / OS
 .vscode/
 .idea/
