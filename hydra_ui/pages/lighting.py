@@ -292,8 +292,9 @@ class LightingPage(QWidget):
 
         note = QLabel(
             "The board turns its lighting off after a period with no key presses. "
-            "The timer lives in the keyboard firmware: a 15-minute stream test did "
-            "not reset it, so this app cannot extend it. Press any key to wake the board."
+            "The timer lives in the keyboard firmware: continuous lighting frames "
+            "did not reset it in testing, so this app cannot extend it. Press any "
+            "key to wake the board."
         )
         note.setObjectName("Faint")
         note.setWordWrap(True)

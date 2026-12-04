@@ -228,11 +228,12 @@ python -m backend.rgb_controller --allow-write --effect rainbow --rate fast --se
   host-side Windows remapper; it is not a firmware feature and does not follow
   the keyboard to another PC.
 - **Backlight sleep is firmware-controlled.** The board turns its lighting off
-  after a period with no key presses. A 15-minute continuous-stream test did
-  **not** reset that timer, so the app cannot extend or disable it. Press any
-  key to wake the board; `Fn + X` turns lighting off and `Fn + \` turns it on
-  and cycles modes. The dashboard shows this as a disabled, labelled field
-  rather than pretending it is adjustable.
+  after a period with no key presses. A continuous-stream test (13 minutes of
+  clean frames, lighting observed off at ~9.5 minutes) did **not** reset that
+  timer, so the app cannot extend or disable it. Press any key to wake the
+  board; `Fn + X` turns lighting off and `Fn + \` turns it on and cycles modes.
+  The dashboard shows this as a disabled, labelled field rather than pretending
+  it is adjustable.
 - **Music/screen sync is host-side and limited to ~8-10 FPS.** Both were
   verified on hardware, but they are sampled/analysed on the PC and streamed;
   they are not firmware features and can look steppy on fast material.
