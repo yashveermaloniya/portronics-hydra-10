@@ -21,7 +21,9 @@ Software RGB control for the **Portronics Hydra 10** over its **Compx
 | `safety_report.md` | risks, prohibitions, approval gate |
 | `rollback.md` | exact recovery procedure |
 | `rgb_controller.py` | controller + CLI (read-only by default) |
-| `gui.py` | Tkinter desktop GUI |
+| `gui_qt.py` | PySide6 desktop GUI (current) |
+| `hydra_ui/` | Qt shell, Lighting/Settings pages, keyboard and colour widgets |
+| `gui.py` | legacy Tkinter GUI (kept for reference) |
 | `tools/discover_hid.py` | read-only HID enumeration + descriptor parser |
 | `tools/dump_descriptor.py` | read-only report-descriptor dump |
 | `tools/snapshot.ps1` | records PnP/driver config locally |
@@ -39,13 +41,13 @@ Software RGB control for the **Portronics Hydra 10** over its **Compx
 python -m pip install -r requirements.txt
 ```
 
-Core needs only `hidapi`. `Pillow`, `numpy`, and `soundcard` enable the optional
-screen-sync and music-reactive effects.
+Core needs only `hidapi`. `PySide6` provides the Qt GUI. `Pillow`, `numpy`, and
+`soundcard` enable the optional screen-sync and music-reactive effects.
 
 ### Double-click launcher
 
-- `Launch Hydra 10 RGB.cmd` starts the GUI with `pythonw`, so no console window
-  appears.
+- `Launch Hydra 10 RGB.cmd` starts the Qt GUI with `pythonw`, so no console
+  window appears.
 - `Hydra 10 RGB.lnk` (created in the project folder and on the Desktop) does the
   same and uses the project icon.
 
@@ -54,12 +56,14 @@ screen-sync and music-reactive effects.
 ```powershell
 py -3.12 -m pip install pyinstaller
 py -3.12 -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name Hydra10RGB --collect-all hid --collect-all soundcard gui.py
+  --name Hydra10RGB --icon hydra10.ico ^
+  --collect-all hid --collect-all soundcard gui_qt.py
 ```
 
-The result is `dist/Hydra10RGB.exe`. Some managed Windows machines enable
-**Smart App Control**, which blocks unsigned executables; use the `.cmd`/`.lnk`
-launcher there instead.
+The result is `dist/Hydra10RGB.exe`. A one-file Qt build is large and takes a
+few seconds to unpack at launch. Some managed Windows machines enable **Smart
+App Control**, which blocks unsigned executables; use the `.cmd`/`.lnk` launcher
+there instead.
 
 ---
 
@@ -108,17 +112,32 @@ This prints the 6 chunk(s) as hex and sends nothing.
 ### 3. GUI
 
 ```powershell
-python gui.py
+python gui_qt.py
 ```
 
-1. The header shows the receiver and `report 0x13 ok`.
-2. Pick an effect, colour, brightness, speed.
-3. Press **Start software control** and accept the confirmation dialog.
-4. **Stop** returns the keyboard to its firmware lighting.
-5. **Return to stock lighting** stops and shows the recovery steps.
+The Qt shell has a top bar with the receiver status dot, three pills
+(**Lighting Settings** active; **Key Bindings** and **Trigger Settings** disabled
+because the hardware cannot remap keys or change actuation), a theme toggle and
+a settings gear.
 
-Click any key on the drawn board to give it an individual colour (switches to
-`per_key`). **Paint all keys** applies the current colour to the whole board.
+**Lighting Settings**
+
+1. The board previews the current effect live at about 60 ms.
+2. Pick a mode from the backlight grid, then set brightness, speed and colour.
+3. Use the HSV wheel, the preset swatches, or the R/G/B fields for an exact colour.
+4. **Per-Key**, **Screen Sync** and **Music Sync** are sub-tabs under the board.
+5. **Start software control** asks for confirmation; **Stop** and **Return to
+   stock lighting** restore the firmware effect.
+
+**Settings**
+
+- **Keyboard & Connection** shows the receiver, report `0x13`, reconnect, and
+  frames/chunks/FPS/last-error diagnostics.
+- **Configuration Files** saves, loads, renames, deletes, imports and exports
+  the existing JSON profiles.
+- **Safety & About** repeats the `0x88`-only model and the rollback steps.
+
+The old Tkinter interface is still available as `python gui.py`.
 
 ### 4. First controlled test (only after approval)
 
@@ -190,7 +209,9 @@ Never run unverified write commands. Do not add new command bytes to
 | Lighting doesn't change | board may be in a firmware effect; try a static colour; confirm `Hydra  10` not `2.4G Mouse` |
 | Colours flicker | reduce `max_chunks` / use a solid colour; the radio is saturated |
 | Typing glitches | press Stop immediately, replug the receiver |
-| GUI won't start | `pip install hidapi`; run `python rgb_controller.py --info` first |
+| GUI won't start | `pip install hidapi PySide6`; run `python rgb_controller.py --info` first |
+| Qt GUI blocked by Windows | Smart App Control blocks unsigned exes; use the `.cmd`/`.lnk` launcher |
+| Screen/music mode greyed out | `pip install Pillow numpy soundcard` |
 
 ---
 

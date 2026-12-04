@@ -153,3 +153,30 @@ any output report was sent. The first transmitted frame was the 6-chunk solid
 | BIOS/reboot persistence | not applicable — `0x88` is non-persistent |
 
 Screen and music modes were verified on 2026-11-30 (Tests 4 and 5).
+
+---
+
+## Qt GUI verification — 2026-12-04
+
+Environment: Python 3.12.10, PySide6 6.12.1, receiver present.
+
+| Check | Result |
+|---|---|
+| Qt source GUI launches (`gui_qt.py`) and stays running | **pass** |
+| Receiver discovery + status dot + `report 0x13` label | **pass** |
+| 68-key board renders and previews `EffectEngine` colours at ~60 ms | **pass** |
+| Effect switch (solid → rainbow → screen → solid) updates state and mode highlight | **pass** |
+| Keyboard click selects a key | **pass** |
+| Per-key paint-all / undo / clear (68 keys) | **pass** |
+| Profile save → JSON schema → load round-trip, then delete | **pass** |
+| Receiver-missing banner and recovery | **pass** |
+| Settings navigation, frames/chunks/FPS status strip | **pass** |
+| Start/Stop wiring with a fake controller (no HID output) | **pass** |
+| Dark/light theme round-trip | **pass** |
+| Confirmation dialog renders the `0x88` safety/rollback text | **pass** |
+| PyInstaller one-file build (`dist/Hydra10RGB.exe`, 63.7 MB) | **pass** |
+| Running that exe on this PC | **blocked by Smart App Control** (unsigned executable policy) |
+
+No HID output report was sent during the GUI-only tests. Hardware behaviour
+remains the 2026-11-30 record above; the GUI uses the same `HydraController`
+and `0x88` frame builder unchanged.
