@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
         self.receiver_info: core.ReceiverInfo | None = None
         self.device_ok = False
         self.theme_name = "dark"
+        self.rate_profile = "safe"
         self._thread: DiscoveryThread | None = None
         self._frames = 0
         self._chunks = 0
@@ -155,6 +156,7 @@ class MainWindow(QMainWindow):
         self.settings_page.startRequested.connect(self.start_stream)
         self.settings_page.stopRequested.connect(self.stop_stream)
         self.settings_page.reconnectRequested.connect(self.discover)
+        self.settings_page.rateChanged.connect(self._set_rate)
 
         lay.addWidget(self._build_status_strip())
 
@@ -338,7 +340,7 @@ class MainWindow(QMainWindow):
         if not dialogs.StartConfirmDialog.ask(self):
             return
         try:
-            ctrl = core.HydraController(self.receiver_info)
+            ctrl = core.HydraController(self.receiver_info, rate=self.rate_profile)
             ctrl.start(self.state, self.engine,
                        on_error=lambda msg: self._bridge.streamError.emit(msg))
             self.controller = ctrl
@@ -356,6 +358,12 @@ class MainWindow(QMainWindow):
             self.controller = None
             self.show_banner(f"Could not start: {exc}")
             QMessageBox.warning(self, "Could not start", str(exc))
+
+    def _set_rate(self, name: str):
+        """Pacing profile applies immediately to a running stream."""
+        self.rate_profile = name if name in core.RATE_PROFILES else "safe"
+        if self.controller is not None:
+            self.controller.set_rate(self.rate_profile)
 
     def stop_stream(self):
         if self.controller is not None:

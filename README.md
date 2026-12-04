@@ -166,6 +166,15 @@ python -m backend.rgb_controller --allow-write --solid 22d3ee --seconds 3
 Sends a single solid cyan frame for 3 seconds, then stops. The keyboard's own
 lighting should resume within ~1 second.
 
+Animated effects and pacing can be tested without the GUI:
+
+```powershell
+python -m backend.rgb_controller --allow-write --effect rainbow --rate fast --seconds 10
+```
+
+`--rate` is `safe` (60 chunks/s) or `fast` (64 chunks/s). Both use only command
+`0x88`; only the timing between chunks changes.
+
 ---
 
 ## Effects
@@ -190,8 +199,13 @@ lighting should resume within ~1 second.
 - **No hardware effect selection.** Firmware effects are chosen by a config
   write (`0x04`), which is forbidden here. All effects are host-streamed.
 - **2.4 GHz is slow.** A full-board frame is 72–96 bytes and must be chunked;
-  expect **~8–10 FPS** for animations. Static colours look best.
-- **Music/screen sync is host-side and limited to ~8–10 FPS.** Both were
+  expect **~8–10 FPS** for animations. Static colours look best. The receiver
+  accepts about 64 chunks/s, so this is a radio limit, not host CPU.
+- **Frame-rate setting.** Settings → Keyboard & Connection offers **Safe**
+  (60 chunks/s, default) and **Fast** (64 chunks/s, the measured ceiling).
+  Fast is worth roughly +1 FPS; pushing past it drops chunks. The on-screen
+  preview is separate and runs at 30 FPS.
+- **Music/screen sync is host-side and limited to ~8-10 FPS.** Both were
   verified on hardware, but they are sampled/analysed on the PC and streamed;
   they are not firmware features and can look steppy on fast material.
 - **Wired mode is not implemented/tested.** The wired board is reported as

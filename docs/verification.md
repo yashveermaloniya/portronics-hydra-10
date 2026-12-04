@@ -208,3 +208,33 @@ entry point. The backend code itself is byte-for-byte unchanged.
 
 No HID output was sent during the refactor checks.
 
+---
+
+## Frame-rate tuning — 2026-12-04
+
+The 2.4 GHz receiver, not the host, is the limit. A full-board frame is 6–7
+chunks (68 index bytes plus 4 bytes per colour group) and the previously
+measured clean ceiling is ~64 chunks/s.
+
+Host-side pacing test with a fake HID writer (no hardware output):
+
+| Profile | Chunks/s | Rainbow (7 chunks) | Solid (6 chunks) |
+|---|---|---|---|
+| `safe` (default) | 60 | 8.7 FPS | ~10.0 FPS |
+| `fast` | 64 | 9.3 FPS | ~10.7 FPS |
+
+Changes made:
+
+- `HydraController(info, rate=...)` and `set_rate()` select the pacing profile;
+  the frame builder and command `0x88` are unchanged.
+- CLI: `--rate safe|fast` and `--effect <name>` for animated tests.
+- Settings → Keyboard & Connection exposes the same two profiles.
+- Keyboard preview timer raised from 60 ms to 33 ms (30 FPS); this only affects
+  the on-screen animation, not the receiver.
+
+**Not yet hardware-verified:** the `fast` profile and `--effect` CLI path have
+only been exercised against a fake writer. A visual on-hardware check (rainbow,
+10 s) is still required before recommending `fast` over `safe`. No HID output
+was sent for this section.
+
+

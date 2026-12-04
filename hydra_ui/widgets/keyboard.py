@@ -55,7 +55,7 @@ class KeyboardWidget(QWidget):
         self._rects: dict[int, QRectF] = {}
         self._t0 = time.perf_counter()
         self._timer = QTimer(self)
-        self._timer.setInterval(60)
+        self._timer.setInterval(33)  # 30 FPS preview; hardware stays at its own rate
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self.setMinimumHeight(250)

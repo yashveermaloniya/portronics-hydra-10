@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -46,6 +47,7 @@ class SettingsPage(QWidget):
     reconnectRequested = Signal()
     startRequested = Signal()
     stopRequested = Signal()
+    rateChanged = Signal(str)
 
     def __init__(self, state: core.LightingState, lighting, parent=None):
         super().__init__(parent)
@@ -134,6 +136,27 @@ class SettingsPage(QWidget):
         self.conn_receiver = self._grid_value(grid, 1, "Receiver", "3554:FA09")
         self.conn_report = self._grid_value(grid, 2, "RGB channel", "report 0x13 · 19 bytes")
         inner.addLayout(grid)
+
+        rate_row = QHBoxLayout()
+        rate_row.addWidget(QLabel("Streaming rate"))
+        self.rate_combo = QComboBox()
+        self.rate_combo.addItem("Safe — 60 chunks/s", "safe")
+        self.rate_combo.addItem("Fast — 64 chunks/s (measured ceiling)", "fast")
+        self.rate_combo.currentIndexChanged.connect(
+            lambda _i: self.rateChanged.emit(str(self.rate_combo.currentData()))
+        )
+        rate_row.addWidget(self.rate_combo)
+        rate_row.addStretch(1)
+        inner.addLayout(rate_row)
+
+        rate_hint = QLabel(
+            "The 2.4 GHz receiver is the bottleneck: a full-board frame is 6–7 "
+            "chunks, so ~9–11 FPS is the hardware ceiling. Higher rates drop "
+            "chunks. The on-screen preview is independent and runs at 30 FPS."
+        )
+        rate_hint.setObjectName("Faint")
+        rate_hint.setWordWrap(True)
+        inner.addWidget(rate_hint)
 
         row = QHBoxLayout()
         self.reconnect_btn = QPushButton("Reconnect")

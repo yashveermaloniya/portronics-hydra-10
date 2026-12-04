@@ -49,6 +49,14 @@ CHUNK_GAP_S = 0.013        # start-to-start
 MAX_CHUNKS = 7             # 7 colours + 68 keys = 96 bytes = 7 chunks
 KEYFRAME_INTERVAL_S = 3.0  # full 96-slot refresh (unmapped slots black)
 
+# Pacing profiles. The 2.4 GHz dongle is the bottleneck, not the host: a
+# full-board frame is 6-7 chunks and the measured clean ceiling is ~64
+# chunks/s, so ~8.6-10.7 FPS is the practical maximum.
+RATE_PROFILES: dict[str, tuple[int, float]] = {
+    "safe": (60, 0.013),   # default; ~8.6 FPS full board, ~10 FPS solid
+    "fast": (64, 0.012),   # measured ceiling; ~9.1 FPS full board
+}
+
 # --------------------------------------------------------------------------
 # 68-key layout. led = hardware matrix index (column-major, 6-stride).
 # x/w are key units; row 0..4. Geometry matches the Hydra 10 (65%-style).
@@ -439,7 +447,7 @@ def find_receivers() -> list[ReceiverInfo]:
 class HydraController:
     """Owns the HID handle. Refuses to open without a verified 0x13 output."""
 
-    def __init__(self, info: ReceiverInfo | None = None):
+    def __init__(self, info: ReceiverInfo | None = None, rate: str = "safe"):
         require_hid()
         self.info = info or self._pick()
         if not self.info.output_ok:
@@ -447,6 +455,16 @@ class HydraController:
                 "Receiver does not advertise a 19-byte output report 0x13 on "
                 "usage page 0xFF02. Refusing to open."
             )
+        self.chunks_per_sec, self.chunk_gap = RATE_PROFILES.get(
+            rate, RATE_PROFILES["safe"]
+        )
+        self.rate = rate if rate in RATE_PROFILES else "safe"
+
+    def set_rate(self, rate: str):
+        """Change chunk pacing live. Only timing changes; the command is 0x88."""
+        if rate in RATE_PROFILES:
+            self.chunks_per_sec, self.chunk_gap = RATE_PROFILES[rate]
+            self.rate = rate
         self._dev = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -503,8 +521,8 @@ class HydraController:
             self.chunks_sent += 1
             if i < len(chunks) - 1:
                 elapsed = time.perf_counter() - t0
-                if elapsed < CHUNK_GAP_S:
-                    time.sleep(CHUNK_GAP_S - elapsed)
+                if elapsed < self.chunk_gap:
+                    time.sleep(self.chunk_gap - elapsed)
 
     def send_colors(self, colors: list[tuple[int, int, int]], max_chunks: int = MAX_CHUNKS):
         max_groups = max(1, (max_chunks * CHUNK - len(KEY_LEDS)) // 4)
@@ -568,7 +586,7 @@ class HydraController:
                 last_hash = digest
                 last_send = frame_start
 
-                budget = len(chunks) / CHUNKS_PER_SEC
+                budget = len(chunks) / self.chunks_per_sec
                 elapsed = time.perf_counter() - frame_start
                 if budget > elapsed:
                     time.sleep(budget - elapsed)
@@ -601,6 +619,11 @@ def main(argv=None):
     ap.add_argument("--info", action="store_true", help="read-only identification, then exit")
     ap.add_argument("--dry-run", action="store_true", help="build and print packets, send nothing")
     ap.add_argument("--solid", metavar="RRGGBB", help="solid colour to send")
+    ap.add_argument("--effect", default="solid",
+                    choices=["solid", "breathing", "spectrum", "rainbow", "rainbow_wave", "pulse"],
+                    help="effect to stream for --seconds (default solid)")
+    ap.add_argument("--rate", default="safe", choices=sorted(RATE_PROFILES),
+                    help="chunk pacing profile (default safe)")
     ap.add_argument("--seconds", type=float, default=3.0, help="duration for --solid (default 3)")
     ap.add_argument("--allow-write", action="store_true", help="required to transmit anything")
     args = ap.parse_args(argv)
@@ -608,13 +631,16 @@ def main(argv=None):
     if args.info:
         return cmd_info()
 
-    if not args.solid:
+    if not args.solid and args.effect == "solid":
         ap.print_help()
         return 0
 
-    color = hex_to_rgb(args.solid)
+    color_hex = (args.solid or "22d3ee").lstrip("#")
+    color = hex_to_rgb(color_hex)
     chunks = build_solid_chunks(color)
-    print(f"solid #{args.solid.lstrip('#')} -> {len(chunks)} chunk(s), {len(chunks) * 20} bytes on wire")
+    print(f"solid #{color_hex} -> {len(chunks)} chunk(s), {len(chunks) * 20} bytes on wire")
+    print(f"effect={args.effect} rate={args.rate} "
+          f"({RATE_PROFILES[args.rate][0]} chunks/s)")
     print(describe_chunks(chunks))
 
     if args.dry_run:
@@ -626,8 +652,8 @@ def main(argv=None):
 
     info = HydraController._pick()
     print(info.summary())
-    ctrl = HydraController(info)
-    state = LightingState(effect="solid", color="#" + args.solid.lstrip("#"), brightness=100)
+    ctrl = HydraController(info, rate=args.rate)
+    state = LightingState(effect=args.effect, color="#" + color_hex, brightness=100)
     ctrl.start(state)
     try:
         time.sleep(max(0.2, args.seconds))
