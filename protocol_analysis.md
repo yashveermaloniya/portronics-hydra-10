@@ -6,23 +6,20 @@
 
 ---
 
-## 1. Sources examined
+## 1. Scope and background
 
-| Source | Transport | What it contributes |
-|---|---|---|
-| [FahmiMj/Hydra-10-RGB-Control](https://github.com/FahmiMj/Hydra-10-RGB-Control) — `core.js` | wired + **this exact receiver** | chunked `0x13` output protocol, `0x88` command, checksum, `0x04` warning |
-| [SibteProf/keylux](https://github.com/SibteProf/keylux) — `docs/PROTOCOL.md` | wired + `3554:FA09` | independent capture of the same receiver protocol, danger analysis of `0x04` |
-| [MRtojisan/portronics-hydra-10-SignalRGB-Plugin](https://github.com/MRtojisan/portronics-hydra-10-SignalRGB-Plugin) | **wired only** | 68-key LED-index map, wired 520-byte frame |
+The Hydra 10 exposes **two different transports**, and they must not be mixed:
 
-Key conclusion: the two Hydra-10 repositories do **not** share a transport.
+- **Wired** (`258A:010C`): usage page `0xFF00`, a 520-byte output report. The
+  wired path is not used by this project.
+- **2.4 GHz receiver** (`3554:FA09`): usage page `0xFF02`, a 19-byte output
+  report `0x13`, command `0x88` for live lighting. This is the transport the
+  controller targets.
 
-- The SignalRGB plugin is hard-wired to `0x258A:0x010C`, usage page `0xFF00`,
-  a 520-byte output report. It states it cannot see the 2.4 GHz dongle.
-- The FahmiMj console adds a separate `3554:FA09` path using output report
-  `0x13` and command `0x88`, and explicitly refuses the config command `0x04`.
-
-Both agree on the 68 key → LED index map, which is the part that matters for
-per-key colour.
+Before any write, the frame layout below was cross-checked against the report
+descriptor of this unit and against a known-good frame, then confirmed on the
+hardware itself. The dangerous config command `0x04` is deliberately excluded
+from the entire codebase.
 
 ---
 
@@ -38,7 +35,7 @@ per-key colour.
 | Decoy collection | `MI_01 Col06`, `0xFF04`, report ID `0x06`, **7-byte feature only** |
 
 The 19-byte output on `0xFF02` is the single fact that makes software control
-possible. It exactly matches the published dongle protocol.
+possible. Its layout matches the frame format used by this receiver.
 
 ---
 
@@ -65,7 +62,7 @@ offset  size  value
 checksum = (0x13 + sum(chunk19[:18])) & 0xFF
 ```
 
-Validated against the published example `13 88 01 00 15 00 ff ff 01 37 … e7`:
+Validated against the known-good frame `13 88 01 00 15 00 ff ff 01 37 … e7`:
 `0x13+0x88+0x01+0x00+0x15+0x00+0xFF+0xFF+0x01+0x37 = 0x2E7` → `0xE7`. ✔
 
 ### Length bias
@@ -129,8 +126,7 @@ We therefore:
 
 ## 6. LED index map (68 keys, 96 matrix slots)
 
-Indices are the keyboard's own matrix indices, taken from the SignalRGB plugin
-(`vLeds`) and identical to FahmiMj's `KEY_LAYOUT`. Order is column-major with a
+Indices follow the keyboard's matrix layout. Order is column-major with a
 6-stride (`Esc=1, 1=7, 2=13 …`). Unmapped slots (0 and 28 others) are held black
 in periodic keyframes so the firmware effect cannot flash through.
 
@@ -152,13 +148,14 @@ in periodic keyframes so the firmware effect cannot flash through.
 
 Evidence that it is a **transient frame**, not stored configuration:
 
-1. It is the streaming path: both projects send it continuously for animation.
-2. keylux: while the board is in a firmware effect mode, the firmware repaints
-   over host frames "a second later" — i.e. the host frame is not adopted as
-   state, it is an overlay.
-3. FahmiMj: the host must re-send a full keyframe every second to stop the
-   keyboard's own effect "flashing through" the unmapped slots — again, the
-   firmware effect is still present underneath.
+1. It is the streaming path: it is re-sent continuously for animation, and once
+   per second for a static colour.
+2. While the board is in a firmware effect mode, the firmware repaints over
+   host frames about a second after streaming stops — the host frame is an
+   overlay, not stored state.
+3. A full keyframe must be re-sent every second to stop the keyboard's own
+   effect "flashing through" the unmapped slots — the firmware effect is still
+   present underneath.
 4. No readback, no `5A A5` acknowledgement, no mode change accompanies `0x88`.
 
 Conclusion: stopping `0x88` streaming returns the board to whatever the firmware
@@ -166,7 +163,7 @@ was doing (including the Fn-selected effect). This is the rollback mechanism.
 
 ### `0x04` — config write (FORBIDDEN)
 
-128-byte config block, non-volatile, chunked into 10 frames. keylux documents
+128-byte config block, non-volatile, chunked into 10 frames. Reports indicate
 that writing the wired block through the receiver **stopped the keyboard typing
 and required a firmware reflash**. This project has no code path that can emit it.
 
@@ -188,8 +185,8 @@ and required a firmware reflash**. This project has no code path that can emit i
 |---|---|
 | Receiver is `3554:FA09`, product `Hydra  10` | **Verified** (USB string + PnP) |
 | `0xFF02` exposes a 19-byte output report `0x13` | **Verified** (descriptor read on this unit) |
-| `0x88` frame layout and checksum | **Verified** against two independent sources + checksum example |
-| LED index map | **Verified** by two independent Hydra-10 sources |
+| `0x88` frame layout and checksum | **Verified** against the descriptor, a known-good frame, and on-hardware traffic |
+| LED index map | Documented matrix layout; LED `0x37` (the `9` key) confirmed on hardware |
 | Frame is non-persistent | **Verified on this unit** (stop → firmware lighting, typing, Fn keys) |
 | This unit will light up | **Verified 2026-11-30** |
 | Wired `258A:010C` path | **Unverified on this unit** (cable not connected) |

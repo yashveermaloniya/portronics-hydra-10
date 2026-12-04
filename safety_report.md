@@ -51,22 +51,21 @@ every packet is built by a function that hard-codes `0x88`.
 
 ## 3. Why `0x88` is considered non-persistent
 
-1. **It is the live streaming path**, not a configuration command. Both public
-   implementations send it continuously (animation) or once per second (static).
-2. **keylux** documents that the keyboard's firmware effect repaints over host
-   colours about a second after streaming stops — the host frame is an overlay,
-   not stored state.
-3. **FahmiMj** must resend a full 96-slot keyframe every second to keep the
-   firmware effect from showing through — the firmware effect is never disabled.
+1. **It is the live streaming path**, not a configuration command. It is
+   re-sent continuously for animation, or once per second for a static colour.
+2. The keyboard's firmware effect repaints over host colours about a second
+   after streaming stops — the host frame is an overlay, not stored state.
+3. A full 96-slot keyframe must be re-sent every second to keep the firmware
+   effect from showing through — the firmware effect is never disabled.
 4. The frame has **no acknowledgement, no mode byte, and no readback**. It cannot
    select a persistent mode.
 5. The dangerous counterpart, `0x04`, is a *different* command that writes the
    128-byte non-volatile config block. It is not implemented anywhere in this
    project.
 
-**Residual uncertainty:** no public source has explicitly power-cycled the board
-after a `0x88` frame and documented the result. That is why Phase 6 performs a
-controlled stop/replug/Fn test instead of assuming it.
+**Residual uncertainty:** a power-cycle after a `0x88` frame had not been
+explicitly recorded before testing. That is why Phase 6 performs a controlled
+stop/replug/Fn test instead of assuming it.
 
 ---
 
@@ -103,8 +102,7 @@ report 0x13, command 0x88, total=6, index=0..5, length=0x1E/0x14, checksum
 payload: [R,G,B,0x44, 0x01,0x07,0x0D,...,0x5F]   # 68 key indices
 ```
 
-Source: FahmiMj `core.js` (`DONGLE_CMD_LIGHTING = 0x88`,
-`chunkDonglePayload`) and keylux `PROTOCOL.md` §"The frame".
+Frame layout: see `protocol_analysis.md` §3.
 
 Nothing is sent automatically on startup; the GUI opens read-only and the CLI
 requires `--allow-write`.

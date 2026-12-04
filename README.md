@@ -177,9 +177,10 @@ Never run unverified write commands. Do not add new command bytes to
 
 ## Notes
 
-- Every frame format, checksum, and LED index in this project was confirmed
-  against this unit before it was used; see `protocol_analysis.md` and
-  `verification.md`.
+- The frame format and checksum were confirmed against this unit's descriptor
+  and on-hardware behaviour; see `protocol_analysis.md` and `verification.md`.
+- The LED map is documented in `protocol_analysis.md`; LED `0x37` (the `9` key)
+  was verified individually.
 - No firmware was read or written.
 - `tools/snapshot.ps1` writes a local Windows configuration record. It is not a
   firmware backup and the generated folder is excluded from version control.

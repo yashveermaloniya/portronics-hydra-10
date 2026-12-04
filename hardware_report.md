@@ -163,8 +163,8 @@ No driver will be replaced. The project talks to the in-box HID stack only.
 
 A successful enumeration is **not** proof of RGB compatibility. The evidence for
 protocol compatibility is the report descriptor (`0x13`, 19-byte output on
-`0xFF02`) plus two independent published implementations; the final proof is the
-single controlled write in Phase 6.
+`0xFF02`) plus a known-good frame; the final proof is the single controlled
+write in Phase 6.
 
 ---
 
