@@ -252,7 +252,9 @@ feature. Tests used the real GUI with no HID output.
 | Bindings survive a new page instance | **pass** |
 | Master switch installs and removes `WH_KEYBOARD_LL` (twice) | **pass** |
 | `Fn` is rejected as non-remappable | **pass** |
-| Text, key, launch, media and disable action types are available | **pass** |
+| Text, key, shortcut, launch, media and disable action types are available | **pass** |
+| Shortcut parser accepts `Ctrl+Shift+Esc`, `Win+R`, `Ctrl+F5`, `Alt+Tab`, `F5` | **pass** |
+| Shortcut parser rejects empty, unknown-key and modifier-only strings | **pass** |
 | Dark/light theme applies to the page | **pass** |
 | Only the visible keyboard preview animates (hidden page timer stops) | **pass** |
 | Fake-controller Start/Stop still works with the page present | **pass** |

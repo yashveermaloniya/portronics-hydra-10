@@ -163,8 +163,8 @@ The Hydra 10 does not store remaps or macros in firmware, so this page runs a
 Windows keyboard hook while the app is open:
 
 1. Click a key on the board.
-2. Choose **Remap to key**, **Send text**, **Open app / file**, **Media key** or
-   **Disable key**.
+2. Choose **Remap to key**, **Send text**, **Send shortcut** (e.g.
+   `Ctrl+Shift+Esc`), **Open app / file**, **Media key** or **Disable key**.
 3. Press **Apply binding**, then enable the master switch.
 
 It is deliberately labelled host-side: it works only on this PC, only while

@@ -27,6 +27,7 @@ from hydra_ui.widgets.keyboard import KeyboardWidget
 ACTIONS = [
     ("Remap to key", "key"),
     ("Send text", "text"),
+    ("Send shortcut", "shortcut"),
     ("Open app / file", "launch"),
     ("Media key", "media"),
     ("Disable key", "disable"),
@@ -133,6 +134,10 @@ class KeyBindingsPage(QWidget):
         self.text_edit = QLineEdit()
         self.text_edit.setPlaceholderText("Text to type, e.g. your email address")
         self.stack.addWidget(self.text_edit)
+
+        self.shortcut_edit = QLineEdit()
+        self.shortcut_edit.setPlaceholderText("Shortcut, e.g. Ctrl+Shift+Esc")
+        self.stack.addWidget(self.shortcut_edit)
 
         launch_box = QWidget()
         launch_lay = QHBoxLayout(launch_box)
@@ -249,6 +254,8 @@ class KeyBindingsPage(QWidget):
             self.key_combo.setCurrentText(value)
         elif kind == "text":
             self.text_edit.setText(value)
+        elif kind == "shortcut":
+            self.shortcut_edit.setText(value)
         elif kind == "launch":
             self.launch_edit.setText(value)
         elif kind == "media":
@@ -273,6 +280,19 @@ class KeyBindingsPage(QWidget):
         if kind == "text":
             text = self.text_edit.text()
             return {"type": "text", "value": text} if text else None
+        if kind == "shortcut":
+            text = self.shortcut_edit.text().strip()
+            if not text:
+                return None
+            if remap.parse_shortcut(text) is None:
+                QMessageBox.warning(
+                    self,
+                    "Shortcut not recognised",
+                    "Use names like Ctrl, Shift, Alt, Win and one key, "
+                    "for example Ctrl+Shift+Esc or Win+R.",
+                )
+                return None
+            return {"type": "shortcut", "value": text}
         if kind == "launch":
             path = self.launch_edit.text().strip()
             return {"type": "launch", "value": path} if path else None

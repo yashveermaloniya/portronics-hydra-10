@@ -134,6 +134,8 @@ The Key Bindings page is separate from the lighting safety model:
 - It writes `bindings.json` on the PC; nothing is written to the keyboard.
 - The hook is stopped on app exit and the master switch always starts off.
 - `Fn` never reaches Windows, so it cannot be remapped.
+- Actions are limited to a key, text, a shortcut sequence (modifiers plus one
+  key), opening a local app/file, a media key, or disabling the key.
 - Injected keys may be ignored by elevated apps and anti-cheat software.
 
 The user can return to normal typing at any time by clearing the master switch

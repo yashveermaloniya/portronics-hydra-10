@@ -178,6 +178,36 @@ MEDIA_LABELS = {
     "volume_down": "Volume down",
 }
 
+_SHORTCUT_MODIFIERS = {
+    "ctrl": 0xA2,
+    "control": 0xA2,
+    "shift": 0xA0,
+    "alt": 0xA4,
+    "win": 0x5B,
+    "windows": 0x5B,
+}
+
+
+def parse_shortcut(text: str) -> list[int] | None:
+    """Parse "Ctrl+Shift+Esc" into virtual-key codes, or None if invalid."""
+    parts = [p.strip() for p in str(text).split("+") if p.strip()]
+    if not parts:
+        return None
+    codes: list[int] = []
+    for part in parts:
+        low = part.lower()
+        if low in _SHORTCUT_MODIFIERS:
+            codes.append(_SHORTCUT_MODIFIERS[low])
+            continue
+        name = part.upper() if len(part) == 1 else part
+        vk = TARGET_VK.get(name)
+        if vk is None:
+            return None
+        codes.append(vk)
+    if all(code in _SHORTCUT_MODIFIERS.values() for code in codes):
+        return None
+    return codes
+
 
 def key_display(key: core.Key) -> str:
     if key.label in ("Shift", "Ctrl", "Alt"):
@@ -281,6 +311,8 @@ def describe_action(action: dict) -> str:
     if kind == "text":
         short = value if len(value) <= 24 else value[:21] + "…"
         return f"Text → {short}"
+    if kind == "shortcut":
+        return f"Shortcut → {value}"
     if kind == "launch":
         return f"Open → {Path(value).name or value}"
     if kind == "media":
@@ -428,6 +460,22 @@ class RemapEngine:
             elif kind == "text":
                 if value:
                     self._type_text(value)
+            elif kind == "shortcut":
+                codes = parse_shortcut(value)
+                if codes:
+                    mods, main = codes[:-1], codes[-1]
+                    for mod in mods:
+                        self._send(
+                            vk=mod,
+                            flags=KEYEVENTF_EXTENDEDKEY if mod in _EXTENDED else 0,
+                        )
+                    self._tap(main)
+                    for mod in reversed(mods):
+                        self._send(
+                            vk=mod,
+                            flags=(KEYEVENTF_EXTENDEDKEY if mod in _EXTENDED else 0)
+                            | KEYEVENTF_KEYUP,
+                        )
             elif kind == "media":
                 vk = MEDIA_VK.get(value)
                 if vk:
