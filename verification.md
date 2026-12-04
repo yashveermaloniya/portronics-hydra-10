@@ -1,0 +1,155 @@
+# Verification Log — Hydra 10, `3554:FA09`
+
+**Date:** 2026-11-30
+**Firmware:** not read, not written. Only command `0x88` on output report `0x13`.
+
+---
+
+## Environment
+
+| Item | Value |
+|---|---|
+| Receiver | `USB\VID_3554&PID_FA09\5&76907B8&0&11` |
+| Product / manufacturer | `Hydra  10` / `Compx` |
+| RGB collection | interface 1, usage page `0xFF02`, report `0x13`, 19-byte output |
+| Driver | Microsoft in-box HID stack (`usbccgp`/`hidusb`), unchanged |
+| Python | 3.12.10, `hidapi` 0.15.0 |
+
+---
+
+## Test 1 — solid colour (RGB order)
+
+Command (approved):
+
+```powershell
+python rgb_controller.py --allow-write --solid 22d3ee --seconds 8
+```
+
+Then a red → green → blue sweep, 3 s each, via the same `0x88` path.
+
+| Result | Value |
+|---|---|
+| Frames / chunks accepted | 12 frames, 76 chunks (sweep) |
+| HID write errors | none |
+| Observed | **red → green → blue, in the correct order** |
+| Typing after stop | normal |
+| Fn lighting after stop | normal |
+
+This confirms:
+- the receiver accepts the 19-byte `0x13` output frames;
+- channel order is plain **R, G, B**;
+- the frame is an overlay: stopping restores the firmware effect.
+
+---
+
+## Test 2 — per-key mapping
+
+Command: stream `per_key` with only LED `0x37` cyan, all other keys black, 6 s.
+
+| Result | Value |
+|---|---|
+| Frames / chunks | 7 frames, 44 chunks |
+| Errors | none |
+| Observed | **only the `9` key lit cyan** |
+
+This confirms the 68-key LED map and single-key grouping.
+
+---
+
+## Test 3 — animation
+
+Command: `rainbow`, 12 s, speed 60, brightness 100.
+
+| Result | Value |
+|---|---|
+| Frames | 102 in 12 s → **8.5 FPS** |
+| Chunks | 723 → **60.2 chunks/s** (budget 60) |
+| Errors | none |
+| Observed | rainbow animated across the board |
+| Typing during stream | reliable, no dropped or doubled keys |
+
+This matches the predicted 2.4 GHz ceiling (6–7 chunks per frame, ~8.5 FPS)
+and confirms the pacing is gentle enough for the key-scan loop.
+
+---
+
+## Test 4 — screen sync
+
+Command: `python tools/reactive_test.py screen`
+
+A fullscreen pattern of five horizontal bands (red, green, blue, yellow,
+magenta) was displayed for 10 s while the display was sampled into key colours.
+
+| Result | Value |
+|---|---|
+| Frames / chunks | 77 frames, 545 chunks (7.7 FPS, 54.5 chunks/s) |
+| Errors | none |
+| Observed | **keyboard rows mirrored the bands top to bottom** |
+
+Screen sampling adds a little overhead versus the 8.5 FPS pure animation, as
+expected. No screen content was stored or transmitted.
+
+---
+
+## Test 5 — music reactive
+
+Command: `python tools/reactive_test.py music`
+
+A 16 s tone sequence played through the default speaker (110 Hz, 700 Hz,
+5 kHz, silence; 4 s each) while system-audio loopback was analysed locally.
+
+| Time | Band | Measured |
+|---|---|---|
+| 0–4 s | bass | `bass=1.00 mid=0.02 treble=0.00` |
+| 4–8 s | mid | `bass=0.01 mid=0.66 treble=0.01` |
+| 8–12 s | treble | `bass=0.00 mid=0.00 treble=0.96` |
+| 12–16 s | silence | all zero |
+
+| Result | Value |
+|---|---|
+| Frames / chunks | 159 frames, 964 chunks (9.9 FPS, 60.2 chunks/s) |
+| Errors | none (benign loopback "data discontinuity" warnings) |
+| Observed | **red → green → blue → dark**, matching the tones |
+
+Audio was analysed in memory only. No recording was written to disk; the test
+WAV is generated locally and deleted afterwards.
+
+---
+
+## Link note
+
+During the session the receiver dropped off USB once (before the screen test)
+and was recovered by unplugging/replugging it. It re-enumerated with the same
+descriptor and all subsequent tests passed. This is normal 2.4 GHz behaviour,
+not a firmware change.
+
+---
+
+## Rollback check
+
+After each test:
+
+1. Software stopped.
+2. Firmware lighting resumed.
+3. Typing normal.
+4. Fn lighting keys still change the stock effect.
+5. Receiver still enumerates as `3554:FA09` with report `0x13` intact.
+
+**Rollback verified.** No persistent change was made.
+
+---
+
+## Approval record
+
+The user explicitly approved the first write ("Approve cyan test frame") before
+any output report was sent. The first transmitted frame was the 6-chunk solid
+`#22d3ee` frame documented in `safety_report.md`.
+
+## Not yet verified
+
+| Item | Status |
+|---|---|
+| Wired `258A:010C` path | not tested (cable not connected) |
+| BIOS/reboot persistence | not applicable — `0x88` is non-persistent |
+
+Screen and music modes were verified on 2026-11-30 (Tests 4 and 5).

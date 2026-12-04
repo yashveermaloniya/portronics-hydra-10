@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local hardware/config captures (contain machine-specific identifiers)
+diagnostics/
+tools/discovery_raw.json
+
+# User lighting profiles
+profiles/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

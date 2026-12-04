@@ -1,0 +1,185 @@
+# Hydra 10 RGB Control (2.4 GHz receiver)
+
+Software RGB control for the **Portronics Hydra 10** over its **Compx
+`3554:FA09` 2.4 GHz receiver**, using only the verified live-lighting command
+`0x88` on HID output report `0x13`.
+
+> **Status: verified working on this unit (2026-11-30).**
+> Solid colour (RGB order), single-key control, rainbow animation, screen sync,
+> and music-reactive modes were tested on hardware; typing and the Fn lighting
+> controls survived every stop. See `verification.md`. Only command `0x88` was
+> ever sent.
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `hardware_report.md` | USB/HID identification of the receiver |
+| `protocol_analysis.md` | verified frame format, checksum, LED map, limits |
+| `safety_report.md` | risks, prohibitions, approval gate |
+| `rollback.md` | exact recovery procedure |
+| `rgb_controller.py` | controller + CLI (read-only by default) |
+| `gui.py` | Tkinter desktop GUI |
+| `tools/discover_hid.py` | read-only HID enumeration + descriptor parser |
+| `tools/dump_descriptor.py` | read-only report-descriptor dump |
+| `tools/snapshot.ps1` | records PnP/driver config locally |
+| `profiles/` | saved lighting profiles (created on first save) |
+
+---
+
+## Requirements
+
+- Windows 10/11
+- Python 3.12 (tested: 3.12.10)
+- The 2.4 GHz receiver plugged in, keyboard switched to **2.4 GHz mode**
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Core needs only `hidapi`. `Pillow`, `numpy`, and `soundcard` enable the optional
+screen-sync and music-reactive effects.
+
+---
+
+## Safety model
+
+- **Only** command `0x88` (live lighting) is implemented. It is built by a
+  function that hard-codes the byte and asserts it on every chunk.
+- The config command `0x04` — documented to write non-volatile storage and to
+  have stopped a keyboard from typing — **does not exist in this codebase**.
+- The 7-byte feature report `0x06` on usage page `0xFF04` is never opened.
+- No firmware, EEPROM, driver, or persistent keyboard setting is touched.
+- The controller refuses to open a collection that does not advertise a
+  **19-byte output report `0x13`** on usage page `0xFF02`.
+- Streaming is opt-in: GUI confirmation dialog, or CLI `--allow-write`.
+
+---
+
+## Usage
+
+### 1. Identify (read-only, safe)
+
+```powershell
+python rgb_controller.py --info
+```
+
+Expected:
+
+```
+product      : Hydra  10
+manufacturer : Compx
+VID:PID      : 3554:FA09
+interface    : 1
+usage page   : 0xFF02 / 0x02
+report 0x13  : {'input': 19, 'output': 19, 'feature': 0}
+RGB channel  : OK (19-byte output)
+```
+
+### 2. Preview packets without sending
+
+```powershell
+python rgb_controller.py --dry-run --solid 22d3ee
+```
+
+This prints the 6 chunk(s) as hex and sends nothing.
+
+### 3. GUI
+
+```powershell
+python gui.py
+```
+
+1. The header shows the receiver and `report 0x13 ok`.
+2. Pick an effect, colour, brightness, speed.
+3. Press **Start software control** and accept the confirmation dialog.
+4. **Stop** returns the keyboard to its firmware lighting.
+5. **Return to stock lighting** stops and shows the recovery steps.
+
+Click any key on the drawn board to give it an individual colour (switches to
+`per_key`). **Paint all keys** applies the current colour to the whole board.
+
+### 4. First controlled test (only after approval)
+
+```powershell
+python rgb_controller.py --allow-write --solid 22d3ee --seconds 3
+```
+
+Sends a single solid cyan frame for 3 seconds, then stops. The keyboard's own
+lighting should resume within ~1 second.
+
+---
+
+## Effects
+
+| Effect | Streamed? | Notes |
+|---|---|---|
+| Off | black frame | board dark while streaming; Stop restores firmware |
+| Solid | 1 colour, 6 chunks | ~1 Hz refresh |
+| Breathing | 1 colour, 6 chunks | software sine |
+| Spectrum | 1 colour, 6 chunks | hue cycles |
+| Rainbow | up to 7 colours | 7 chunks, ~8.5 FPS |
+| Rainbow wave | up to 7 colours | 7 chunks, ~8.5 FPS |
+| Pulse wave | up to 7 colours | 7 chunks, ~8.5 FPS |
+| Per-key | distinct colours | click-to-paint, merged to the chunk budget |
+| Screen | sampled display | optional, ~7.7 FPS; verified |
+| Music | system loopback | optional, ~9.9 FPS; verified |
+
+### Honest limitations
+
+- **No hardware brightness.** The protocol has no brightness byte; brightness
+  is applied in software by scaling RGB.
+- **No hardware effect selection.** Firmware effects are chosen by a config
+  write (`0x04`), which is forbidden here. All effects are host-streamed.
+- **2.4 GHz is slow.** A full-board frame is 72–96 bytes and must be chunked;
+  expect **~8–10 FPS** for animations. Static colours look best.
+- **Music/screen sync is host-side and limited to ~8–10 FPS.** Both were
+  verified on hardware, but they are sampled/analysed on the PC and streamed;
+  they are not firmware features and can look steppy on fast material.
+- **Wired mode is not implemented/tested.** The wired board is reported as
+  `258A:010C` with a different, 520-byte protocol. Ask before switching.
+- **Bluetooth** is not supported by this receiver.
+
+---
+
+## Verification procedure
+
+All steps below were completed on 2026-11-30 (see `verification.md`):
+
+1. Receiver detected (`--info`) — **pass**
+2. Typing works — **pass**
+3. One solid frame sent — **pass**
+4. Lighting responds, RGB order correct — **pass**
+5. Stop — **pass**
+6. Replug / re-enumerate — **pass**
+7. Fn lighting keys still work — **pass**
+8. Animation + per-key + typing during stream — **pass**
+
+Never run unverified write commands. Do not add new command bytes to
+`rgb_controller.py` without a capture and a rollback test.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `No Hydra 10 receiver ... found` | replug dongle; switch board to 2.4 GHz; close vendor software |
+| `RGB channel: NOT FOUND` | wrong device/collection; check `--info` |
+| Lighting doesn't change | board may be in a firmware effect; try a static colour; confirm `Hydra  10` not `2.4G Mouse` |
+| Colours flicker | reduce `max_chunks` / use a solid colour; the radio is saturated |
+| Typing glitches | press Stop immediately, replug the receiver |
+| GUI won't start | `pip install hidapi`; run `python rgb_controller.py --info` first |
+
+---
+
+## Notes
+
+- Every frame format, checksum, and LED index in this project was confirmed
+  against this unit before it was used; see `protocol_analysis.md` and
+  `verification.md`.
+- No firmware was read or written.
+- `tools/snapshot.ps1` writes a local Windows configuration record. It is not a
+  firmware backup and the generated folder is excluded from version control.
