@@ -56,10 +56,10 @@ class KeyBindingsPage(QWidget):
         root.setSpacing(9)
 
         banner = QLabel(
-            "⚠  Host-side remapping only. Windows intercepts these keys while "
-            "Hydra 10 RGB is open; nothing is stored on the keyboard. It will "
-            "not work in BIOS, on another PC, or in elevated apps and some "
-            "anti-cheat games."
+            "⚠  Host-side remapping only. Windows intercepts these keys — on any "
+            "keyboard connected to this PC — while Hydra 10 RGB is open; nothing "
+            "is stored on the keyboard. It will not work in BIOS, on another PC, "
+            "or in elevated apps and some anti-cheat games."
         )
         banner.setObjectName("Banner")
         banner.setWordWrap(True)

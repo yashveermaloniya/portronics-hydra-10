@@ -168,10 +168,12 @@ Windows keyboard hook while the app is open:
 3. Press **Apply binding**, then enable the master switch.
 
 It is deliberately labelled host-side: it works only on this PC, only while
-Hydra 10 RGB is running, and nothing is written to the keyboard. Elevated apps
-and some anti-cheat games ignore injected keys. `Fn` is handled inside the
-keyboard and cannot be remapped. Bindings are stored in `bindings.json` next to
-the app, and the master switch always starts off after a restart.
+Hydra 10 RGB is running, and nothing is written to the keyboard. Because the
+hook matches Windows key codes, a binding also applies to the same key on any
+other keyboard plugged into this PC. Elevated apps and some anti-cheat games
+ignore injected keys. `Fn` is handled inside the keyboard and cannot be
+remapped. Bindings are stored in `bindings.json` next to the app, and the
+master switch always starts off after a restart.
 
 The old Tkinter interface is still available as `python legacy/gui.py`.
 

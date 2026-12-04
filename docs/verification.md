@@ -251,6 +251,7 @@ feature. Tests used the real GUI with no HID output.
 | Apply / remove / clear binding updates `bindings.json` | **pass** |
 | Bindings survive a new page instance | **pass** |
 | Master switch installs and removes `WH_KEYBOARD_LL` (twice) | **pass** |
+| Closing the app while the hook is active stops it | **pass** |
 | `Fn` is rejected as non-remappable | **pass** |
 | Text, key, shortcut, launch, media and disable action types are available | **pass** |
 | Shortcut parser accepts `Ctrl+Shift+Esc`, `Win+R`, `Ctrl+F5`, `Alt+Tab`, `F5` | **pass** |
