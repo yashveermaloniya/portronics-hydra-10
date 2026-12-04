@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
     QColorDialog,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -99,7 +100,7 @@ class LightingPage(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        outer.addWidget(scroll)
+        outer.addWidget(scroll, 1)
 
         content = QWidget()
         scroll.setWidget(content)
@@ -125,9 +126,12 @@ class LightingPage(QWidget):
         panel_layout.addWidget(self._build_colour(), 35)
         root.addWidget(panel, 0)
 
+        root.addWidget(self._build_sleep_card(), 0)
         root.addWidget(self._build_extras(), 0)
-        root.addLayout(self._build_controls())
         root.addStretch(1)
+
+        # Keep Start/Stop outside the scroll area so they are always reachable.
+        outer.addLayout(self._build_controls())
 
     def _build_modes(self) -> QWidget:
         box = QWidget()
@@ -257,6 +261,44 @@ class LightingPage(QWidget):
         rgb.addStretch(1)
         lay.addLayout(rgb)
         return box
+
+    def _build_sleep_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("Card")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(14, 8, 14, 8)
+        lay.setSpacing(4)
+
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        title = QLabel("Backlight sleep")
+        title.setObjectName("SectionTitle")
+        head.addWidget(title)
+        head.addWidget(QLabel("Idle timeout"))
+        self.sleep_combo = QComboBox()
+        self.sleep_combo.addItem("Firmware default — not adjustable")
+        self.sleep_combo.setEnabled(False)
+        self.sleep_combo.setFixedWidth(240)
+        self.sleep_combo.setToolTip(
+            "The Hydra 10 has no software-accessible sleep timer. "
+            "Fn + X turns lighting off; Fn + \\ turns it on and cycles modes."
+        )
+        head.addWidget(self.sleep_combo)
+        head.addStretch(1)
+        badge = QLabel("Firmware-controlled")
+        badge.setObjectName("Faint")
+        head.addWidget(badge)
+        lay.addLayout(head)
+
+        note = QLabel(
+            "The board turns its lighting off after a period with no key presses. "
+            "The timer lives in the keyboard firmware: a 15-minute stream test did "
+            "not reset it, so this app cannot extend it. Press any key to wake the board."
+        )
+        note.setObjectName("Faint")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        return card
 
     def _build_extras(self) -> QWidget:
         card = QFrame()
@@ -398,7 +440,7 @@ class LightingPage(QWidget):
 
     def _build_controls(self) -> QHBoxLayout:
         bar = QHBoxLayout()
-        bar.setContentsMargins(2, 2, 2, 0)
+        bar.setContentsMargins(2, 4, 10, 2)
         bar.setSpacing(8)
 
         self.start_btn = QPushButton("Start software control")

@@ -57,7 +57,6 @@ class KeyboardWidget(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(33)  # 30 FPS preview; hardware stays at its own rate
         self._timer.timeout.connect(self._tick)
-        self._timer.start()
         self.setMinimumHeight(250)
         self.setMouseTracking(True)
 
@@ -72,6 +71,16 @@ class KeyboardWidget(QWidget):
 
     def refresh_now(self):
         self._tick()
+
+    # -- visibility -------------------------------------------------------
+    def showEvent(self, event):
+        # Only the visible board animates, so a hidden page costs no CPU.
+        self._timer.start()
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
 
     # -- preview ----------------------------------------------------------
     def _tick(self):

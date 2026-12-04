@@ -25,6 +25,7 @@ from hydra_ui import dialogs
 from hydra_ui.extras import ScreenSampler
 from hydra_ui.pages.lighting import LightingPage
 from hydra_ui.pages.settings import SettingsPage
+from hydra_ui.pages.keybindings import KeyBindingsPage
 from hydra_ui.theme import apply_theme, palette
 
 
@@ -145,8 +146,10 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.lighting_page = LightingPage(self.state, self.engine)
         self.settings_page = SettingsPage(self.state, self.lighting_page)
+        self.keybindings_page = KeyBindingsPage(self.state, self.engine)
         self.pages.addWidget(self.lighting_page)
         self.pages.addWidget(self.settings_page)
+        self.pages.addWidget(self.keybindings_page)
         body_lay.addWidget(self.pages)
         lay.addWidget(body, 1)
 
@@ -202,12 +205,19 @@ class MainWindow(QMainWindow):
         self.light_tab.setProperty("role", "pill")
         self.light_tab.clicked.connect(lambda: self.show_page(0))
         tabs.addWidget(self.light_tab)
-        for text in ("Key Bindings", "Trigger Settings"):
-            btn = QPushButton(text)
-            btn.setProperty("role", "pill")
-            btn.setEnabled(False)
-            btn.setToolTip("Not supported on this keyboard")
-            tabs.addWidget(btn)
+
+        self.bind_tab = QPushButton("Key Bindings")
+        self.bind_tab.setCheckable(True)
+        self.bind_tab.setProperty("role", "pill")
+        self.bind_tab.setToolTip("Host-side remapping — not stored on the keyboard")
+        self.bind_tab.clicked.connect(lambda: self.show_page(2))
+        tabs.addWidget(self.bind_tab)
+
+        trigger = QPushButton("Trigger Settings")
+        trigger.setProperty("role", "pill")
+        trigger.setEnabled(False)
+        trigger.setToolTip("Not supported on this keyboard")
+        tabs.addWidget(trigger)
         lay.addLayout(tabs)
 
         lay.addStretch(1)
@@ -249,6 +259,7 @@ class MainWindow(QMainWindow):
     def show_page(self, index: int):
         self.pages.setCurrentIndex(index)
         self.light_tab.setChecked(index == 0)
+        self.bind_tab.setChecked(index == 2)
 
     def _show_settings(self, section: int):
         self.settings_page.show_section(section)
@@ -263,6 +274,7 @@ class MainWindow(QMainWindow):
         self._tokens = tokens
         self.mini.set_palette(tokens)
         self.lighting_page.apply_palette(tokens)
+        self.keybindings_page.apply_palette(tokens)
         self.theme_btn.setText("☀" if name == "dark" else "☾")
         self._paint_status_dot()
 
@@ -426,6 +438,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         self.stop_stream()
         self.lighting_page.shutdown()
+        self.keybindings_page.shutdown()
         if self._thread is not None and self._thread.isRunning():
             self._thread.wait(1500)
         super().closeEvent(event)

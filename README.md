@@ -37,7 +37,9 @@ hydra10-rgb/
 | `docs/verification.md` | on-hardware and GUI verification log |
 | `backend/rgb_controller.py` | controller + CLI (read-only by default) |
 | `gui_qt.py` | PySide6 desktop GUI entry point |
-| `hydra_ui/` | Qt shell, Lighting/Settings pages, keyboard and colour widgets |
+| `hydra_ui/` | Qt shell, Lighting/Settings/Key Bindings pages, widgets |
+| `hydra_ui/remap.py` | host-side Windows keyboard hook and binding storage |
+| `hydra_ui/pages/keybindings.py` | Key Bindings page |
 | `legacy/gui.py` | legacy Tkinter GUI (kept for reference) |
 | `assets/hydra10.ico` | application and shortcut icon |
 | `launchers/Launch Hydra 10 RGB.cmd` | console-free launcher |
@@ -134,8 +136,8 @@ python gui_qt.py
 ```
 
 The Qt shell has a top bar with the receiver status dot, three pills
-(**Lighting Settings** active; **Key Bindings** and **Trigger Settings** disabled
-because the hardware cannot remap keys or change actuation), a theme toggle and
+(**Lighting Settings** and **Key Bindings** active; **Trigger Settings**
+disabled because the hardware has no adjustable actuation), a theme toggle and
 a settings gear.
 
 **Lighting Settings**
@@ -154,6 +156,22 @@ a settings gear.
 - **Configuration Files** saves, loads, renames, deletes, imports and exports
   the existing JSON profiles.
 - **Safety & About** repeats the `0x88`-only model and the rollback steps.
+
+**Key Bindings (host-side)**
+
+The Hydra 10 does not store remaps or macros in firmware, so this page runs a
+Windows keyboard hook while the app is open:
+
+1. Click a key on the board.
+2. Choose **Remap to key**, **Send text**, **Open app / file**, **Media key** or
+   **Disable key**.
+3. Press **Apply binding**, then enable the master switch.
+
+It is deliberately labelled host-side: it works only on this PC, only while
+Hydra 10 RGB is running, and nothing is written to the keyboard. Elevated apps
+and some anti-cheat games ignore injected keys. `Fn` is handled inside the
+keyboard and cannot be remapped. Bindings are stored in `bindings.json` next to
+the app, and the master switch always starts off after a restart.
 
 The old Tkinter interface is still available as `python legacy/gui.py`.
 
@@ -205,6 +223,16 @@ python -m backend.rgb_controller --allow-write --effect rainbow --rate fast --se
   (60 chunks/s, default) and **Fast** (64 chunks/s, the measured ceiling).
   Fast is worth roughly +1 FPS; pushing past it drops chunks. The on-screen
   preview is separate and runs at 30 FPS.
+- **No onboard remapping or macros.** The verified protocol is lighting-only,
+  and the Hydra 10 stores no per-key assignments. The Key Bindings page is a
+  host-side Windows remapper; it is not a firmware feature and does not follow
+  the keyboard to another PC.
+- **Backlight sleep is firmware-controlled.** The board turns its lighting off
+  after a period with no key presses. A 15-minute continuous-stream test did
+  **not** reset that timer, so the app cannot extend or disable it. Press any
+  key to wake the board; `Fn + X` turns lighting off and `Fn + \` turns it on
+  and cycles modes. The dashboard shows this as a disabled, labelled field
+  rather than pretending it is adjustable.
 - **Music/screen sync is host-side and limited to ~8-10 FPS.** Both were
   verified on hardware, but they are sampled/analysed on the PC and streamed;
   they are not firmware features and can look steppy on fast material.
@@ -244,6 +272,7 @@ Never run unverified write commands. Do not add new command bytes to
 | GUI won't start | `pip install hidapi PySide6`; run `python -m backend.rgb_controller --info` first |
 | Qt GUI blocked by Windows | Smart App Control blocks unsigned exes; use the `.cmd`/`.lnk` launcher |
 | Screen/music mode greyed out | `pip install Pillow numpy soundcard` |
+| Remap works in some apps but not others | elevated apps and anti-cheat ignore injected keys; close the app to restore normal typing |
 
 ---
 

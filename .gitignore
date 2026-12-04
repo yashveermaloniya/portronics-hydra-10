@@ -12,6 +12,9 @@ tools/discovery_raw.json
 # User lighting profiles
 profiles/
 
+# Host-side key bindings (per-PC)
+bindings.json
+
 # PyInstaller build output
 build/
 dist/

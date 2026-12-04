@@ -459,12 +459,6 @@ class HydraController:
             rate, RATE_PROFILES["safe"]
         )
         self.rate = rate if rate in RATE_PROFILES else "safe"
-
-    def set_rate(self, rate: str):
-        """Change chunk pacing live. Only timing changes; the command is 0x88."""
-        if rate in RATE_PROFILES:
-            self.chunks_per_sec, self.chunk_gap = RATE_PROFILES[rate]
-            self.rate = rate
         self._dev = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -472,6 +466,12 @@ class HydraController:
         self.last_error: str | None = None
         self.frames_sent = 0
         self.chunks_sent = 0
+
+    def set_rate(self, rate: str):
+        """Change chunk pacing live. Only timing changes; the command is 0x88."""
+        if rate in RATE_PROFILES:
+            self.chunks_per_sec, self.chunk_gap = RATE_PROFILES[rate]
+            self.rate = rate
 
     @staticmethod
     def _pick() -> ReceiverInfo:

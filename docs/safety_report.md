@@ -121,3 +121,20 @@ See `rollback.md`. In short:
    config utility.
 
 No firmware reflash procedure is published for this board, and none is attempted.
+
+---
+
+## 7. Host-side key remapping (not a hardware write)
+
+The Key Bindings page is separate from the lighting safety model:
+
+- It installs a Windows low-level keyboard hook (`WH_KEYBOARD_LL`) only while
+  the app is running and only after the user enables the master switch.
+- It sends no HID reports. The receiver and command `0x88` are untouched.
+- It writes `bindings.json` on the PC; nothing is written to the keyboard.
+- The hook is stopped on app exit and the master switch always starts off.
+- `Fn` never reaches Windows, so it cannot be remapped.
+- Injected keys may be ignored by elevated apps and anti-cheat software.
+
+The user can return to normal typing at any time by clearing the master switch
+or closing the app.

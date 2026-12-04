@@ -417,6 +417,16 @@ class SettingsPage(QWidget):
         ))
         lay.addWidget(card2)
 
+        card4, inner4 = _card("Host-side features")
+        inner4.addWidget(self._muted(
+            "Key Bindings is a Windows-level remapper, not keyboard firmware. It "
+            "works only while this app is open, stores bindings in bindings.json "
+            "on this PC, and starts switched off after every restart. Elevated "
+            "apps and some anti-cheat games ignore injected keys. The keyboard "
+            "itself stores no remaps."
+        ))
+        lay.addWidget(card4)
+
         card3, inner3 = _card("About")
         inner3.addWidget(self._muted(
             f"Hydra 10 RGB {VERSION}\n"

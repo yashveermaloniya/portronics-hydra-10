@@ -237,4 +237,64 @@ only been exercised against a fake writer. A visual on-hardware check (rainbow,
 10 s) is still required before recommending `fast` over `safe`. No HID output
 was sent for this section.
 
+---
+
+## Host-side Key Bindings — 2026-12-04
+
+The Hydra 10 stores no remaps; this is a Windows keyboard hook, not a firmware
+feature. Tests used the real GUI with no HID output.
+
+| Check | Result |
+|---|---|
+| Key Bindings pill opens page 2; Lighting/Settings navigation still works | **pass** |
+| Board click selects a key and loads its existing binding | **pass** |
+| Apply / remove / clear binding updates `bindings.json` | **pass** |
+| Bindings survive a new page instance | **pass** |
+| Master switch installs and removes `WH_KEYBOARD_LL` (twice) | **pass** |
+| `Fn` is rejected as non-remappable | **pass** |
+| Text, key, launch, media and disable action types are available | **pass** |
+| Dark/light theme applies to the page | **pass** |
+| Only the visible keyboard preview animates (hidden page timer stops) | **pass** |
+| Fake-controller Start/Stop still works with the page present | **pass** |
+| Real typing with a binding active | **not yet tested** (needs a manual keypress) |
+
+No HID report was sent during these checks. The hook is stopped on app exit and
+the master switch starts off after every restart.
+
+---
+
+## Backlight sleep / keep-awake test — 2026-12-04
+
+Question: does continuous `0x88` lighting traffic reset the keyboard's idle
+timer? Test: `hydra_sleep_test.py` streamed breathing frames at the `safe`
+profile (60 chunks/s) for a planned 15 minutes. Only command `0x88` was sent.
+
+| Time | Frames | Chunks | Error |
+|---|---|---|---|
+| 30 s | 295 | 1,791 | none |
+| 300 s | 2,951 | 17,906 | none |
+| 570 s | 5,612 | 34,046 | none |
+| 780 s | 7,681 | 46,599 | none |
+
+At roughly 9.5 minutes the user observed that the **lighting had turned off
+while frames were still being sent** (the log shows clean writes before and
+after that point). The host then suspended at ~13 minutes; the loop resumed
+~104 minutes later and the final write failed with `short HID write: -1 bytes`.
+
+**Conclusion:** the idle/backlight timer is inside the keyboard firmware. It is
+not reset by `0x88` traffic, so a host-side keep-awake cannot extend it. Any
+keypress wakes the board; `Fn + X` turns lighting off and `Fn + \` turns it on
+and cycles modes. No setting was written to the keyboard, and the stream was
+stopped normally.
+
+The dashboard now shows this honestly:
+
+| Check | Result |
+|---|---|
+| Lighting page shows a "Backlight sleep" card with a disabled "Firmware default — not adjustable" field | **pass** |
+| Card explains the firmware timer and the wake behaviour | **pass** |
+| Start/Stop stay pinned below the scroll area at 1280×800 and 1100×700 | **pass** |
+| Hidden preview boards stop their 30 FPS timer | **pass** |
+
+
 
