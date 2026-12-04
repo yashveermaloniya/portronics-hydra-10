@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-import rgb_controller as core
+from backend import rgb_controller as core
 from hydra_ui import dialogs
 from hydra_ui.extras import ScreenSampler
 from hydra_ui.pages.lighting import LightingPage

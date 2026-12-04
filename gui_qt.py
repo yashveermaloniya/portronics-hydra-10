@@ -19,7 +19,7 @@ def main() -> int:
     app.setStyle("Fusion")
     app.setFont(app_font())
 
-    icon_path = Path(__file__).with_name("hydra10.ico")
+    icon_path = Path(__file__).resolve().parent / "assets" / "hydra10.ico"
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 

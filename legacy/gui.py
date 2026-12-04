@@ -20,7 +20,11 @@ from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
-import rgb_controller as core
+_ROOT = Path(__file__).resolve().parent.parent
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from backend import rgb_controller as core  # noqa: E402
 
 BG = "#0f1116"
 PANEL = "#171a21"
@@ -37,7 +41,7 @@ def _app_dir() -> Path:
     """Folder next to the script, or next to the .exe when frozen."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
+    return Path(__file__).resolve().parent.parent
 
 
 PROFILE_DIR = _app_dir() / "profiles"

@@ -7,23 +7,40 @@ Software RGB control for the **Portronics Hydra 10** over its **Compx
 > **Status: verified working on this unit (2026-11-30).**
 > Solid colour (RGB order), single-key control, rainbow animation, screen sync,
 > and music-reactive modes were tested on hardware; typing and the Fn lighting
-> controls survived every stop. See `verification.md`. Only command `0x88` was
-> ever sent.
+> controls survived every stop. See `docs/verification.md`. Only command `0x88`
+> was ever sent.
 
 ---
 
-## Files
+## Project layout
 
-| File | Purpose |
+```
+hydra10-rgb/
+├── gui_qt.py            entry point (PySide6)
+├── hydra_ui/            Qt GUI: shell, pages, widgets, theme, profiles
+├── backend/             hardware backend (rgb_controller.py, unchanged)
+├── assets/              application icon
+├── launchers/           double-click Windows launcher
+├── docs/                hardware, protocol, safety, rollback, verification
+├── legacy/              old Tkinter GUI (reference only)
+├── tools/               read-only discovery and diagnostic scripts
+├── requirements.txt
+└── README.md
+```
+
+| Path | Purpose |
 |---|---|
-| `hardware_report.md` | USB/HID identification of the receiver |
-| `protocol_analysis.md` | verified frame format, checksum, LED map, limits |
-| `safety_report.md` | risks, prohibitions, approval gate |
-| `rollback.md` | exact recovery procedure |
-| `rgb_controller.py` | controller + CLI (read-only by default) |
-| `gui_qt.py` | PySide6 desktop GUI (current) |
+| `docs/hardware_report.md` | USB/HID identification of the receiver |
+| `docs/protocol_analysis.md` | verified frame format, checksum, LED map, limits |
+| `docs/safety_report.md` | risks, prohibitions, approval gate |
+| `docs/rollback.md` | exact recovery procedure |
+| `docs/verification.md` | on-hardware and GUI verification log |
+| `backend/rgb_controller.py` | controller + CLI (read-only by default) |
+| `gui_qt.py` | PySide6 desktop GUI entry point |
 | `hydra_ui/` | Qt shell, Lighting/Settings pages, keyboard and colour widgets |
-| `gui.py` | legacy Tkinter GUI (kept for reference) |
+| `legacy/gui.py` | legacy Tkinter GUI (kept for reference) |
+| `assets/hydra10.ico` | application and shortcut icon |
+| `launchers/Launch Hydra 10 RGB.cmd` | console-free launcher |
 | `tools/discover_hid.py` | read-only HID enumeration + descriptor parser |
 | `tools/dump_descriptor.py` | read-only report-descriptor dump |
 | `tools/snapshot.ps1` | records PnP/driver config locally |
@@ -46,8 +63,8 @@ Core needs only `hidapi`. `PySide6` provides the Qt GUI. `Pillow`, `numpy`, and
 
 ### Double-click launcher
 
-- `Launch Hydra 10 RGB.cmd` starts the Qt GUI with `pythonw`, so no console
-  window appears.
+- `launchers/Launch Hydra 10 RGB.cmd` starts the Qt GUI with `pythonw`, so no
+  console window appears.
 - `Hydra 10 RGB.lnk` (created in the project folder and on the Desktop) does the
   same and uses the project icon.
 
@@ -56,7 +73,8 @@ Core needs only `hidapi`. `PySide6` provides the Qt GUI. `Pillow`, `numpy`, and
 ```powershell
 py -3.12 -m pip install pyinstaller
 py -3.12 -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name Hydra10RGB --icon hydra10.ico ^
+  --name Hydra10RGB --icon assets\hydra10.ico ^
+  --add-data "assets;assets" ^
   --collect-all hid --collect-all soundcard gui_qt.py
 ```
 
@@ -86,7 +104,7 @@ there instead.
 ### 1. Identify (read-only, safe)
 
 ```powershell
-python rgb_controller.py --info
+python -m backend.rgb_controller --info
 ```
 
 Expected:
@@ -104,7 +122,7 @@ RGB channel  : OK (19-byte output)
 ### 2. Preview packets without sending
 
 ```powershell
-python rgb_controller.py --dry-run --solid 22d3ee
+python -m backend.rgb_controller --dry-run --solid 22d3ee
 ```
 
 This prints the 6 chunk(s) as hex and sends nothing.
@@ -137,12 +155,12 @@ a settings gear.
   the existing JSON profiles.
 - **Safety & About** repeats the `0x88`-only model and the rollback steps.
 
-The old Tkinter interface is still available as `python gui.py`.
+The old Tkinter interface is still available as `python legacy/gui.py`.
 
 ### 4. First controlled test (only after approval)
 
 ```powershell
-python rgb_controller.py --allow-write --solid 22d3ee --seconds 3
+python -m backend.rgb_controller --allow-write --solid 22d3ee --seconds 3
 ```
 
 Sends a single solid cyan frame for 3 seconds, then stops. The keyboard's own
@@ -184,7 +202,7 @@ lighting should resume within ~1 second.
 
 ## Verification procedure
 
-All steps below were completed on 2026-11-30 (see `verification.md`):
+All steps below were completed on 2026-11-30 (see `docs/verification.md`):
 
 1. Receiver detected (`--info`) — **pass**
 2. Typing works — **pass**
@@ -196,7 +214,7 @@ All steps below were completed on 2026-11-30 (see `verification.md`):
 8. Animation + per-key + typing during stream — **pass**
 
 Never run unverified write commands. Do not add new command bytes to
-`rgb_controller.py` without a capture and a rollback test.
+`backend/rgb_controller.py` without a capture and a rollback test.
 
 ---
 
@@ -209,7 +227,7 @@ Never run unverified write commands. Do not add new command bytes to
 | Lighting doesn't change | board may be in a firmware effect; try a static colour; confirm `Hydra  10` not `2.4G Mouse` |
 | Colours flicker | reduce `max_chunks` / use a solid colour; the radio is saturated |
 | Typing glitches | press Stop immediately, replug the receiver |
-| GUI won't start | `pip install hidapi PySide6`; run `python rgb_controller.py --info` first |
+| GUI won't start | `pip install hidapi PySide6`; run `python -m backend.rgb_controller --info` first |
 | Qt GUI blocked by Windows | Smart App Control blocks unsigned exes; use the `.cmd`/`.lnk` launcher |
 | Screen/music mode greyed out | `pip install Pillow numpy soundcard` |
 
@@ -218,8 +236,9 @@ Never run unverified write commands. Do not add new command bytes to
 ## Notes
 
 - The frame format and checksum were confirmed against this unit's descriptor
-  and on-hardware behaviour; see `protocol_analysis.md` and `verification.md`.
-- The LED map is documented in `protocol_analysis.md`; LED `0x37` (the `9` key)
+  and on-hardware behaviour; see `docs/protocol_analysis.md` and
+  `docs/verification.md`.
+- The LED map is documented in `docs/protocol_analysis.md`; LED `0x37` (the `9` key)
   was verified individually.
 - No firmware was read or written.
 - `tools/snapshot.ps1` writes a local Windows configuration record. It is not a

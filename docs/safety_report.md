@@ -43,7 +43,7 @@ would only restore Windows registry/PnP state, not keyboard firmware.
 | Driver replacement / Zadig / WinUSB | never touches drivers |
 | Persistent keyboard configuration | no persistent command implemented |
 
-`safety_report.md` is not the only guard: `rgb_controller.py` refuses to open a
+`safety_report.md` is not the only guard: `backend/rgb_controller.py` refuses to open a
 device whose descriptor does not advertise a 19-byte output report `0x13`, and
 every packet is built by a function that hard-codes `0x88`.
 

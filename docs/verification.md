@@ -3,6 +3,10 @@
 **Date:** 2026-11-30
 **Firmware:** not read, not written. Only command `0x88` on output report `0x13`.
 
+> Commands below were run before the source was grouped into folders. The
+> backend is now `backend/rgb_controller.py`; the equivalent invocation is
+> `python -m backend.rgb_controller ...`.
+
 ---
 
 ## Environment
@@ -180,3 +184,27 @@ Environment: Python 3.12.10, PySide6 6.12.1, receiver present.
 No HID output report was sent during the GUI-only tests. Hardware behaviour
 remains the 2026-11-30 record above; the GUI uses the same `HydraController`
 and `0x88` frame builder unchanged.
+
+---
+
+## Source layout refactor — 2026-12-04
+
+Files were grouped into `backend/`, `hydra_ui/`, `docs/`, `assets/`,
+`launchers/`, `legacy/` and `tools/`; `gui_qt.py` stays at the root as the
+entry point. The backend code itself is byte-for-byte unchanged.
+
+| Check | Result |
+|---|---|
+| `python -m backend.rgb_controller --info` (read-only) | **pass** — receiver and report `0x13` found |
+| `python -m backend.rgb_controller --dry-run --solid 22d3ee` | **pass** — 6 chunks, nothing sent |
+| `hydra_ui` imports `from backend import rgb_controller as core` | **pass** |
+| Offscreen GUI smoke test + discovery | **pass** |
+| Effects, keyboard select, per-key paint/undo, profile round-trip | **pass** |
+| Settings navigation, stats, theme toggle, fake-controller start/stop | **pass** |
+| `launchers/Launch Hydra 10 RGB.cmd` starts `gui_qt.py` | **pass** |
+| Desktop/project shortcuts updated to `assets/hydra10.ico` | **pass** |
+| Legacy `legacy/gui.py` imports the backend | **pass** |
+| PyInstaller one-file rebuild with `--add-data "assets;assets"` | **pass** (63.7 MB) |
+
+No HID output was sent during the refactor checks.
+

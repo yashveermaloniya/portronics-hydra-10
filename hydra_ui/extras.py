@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 
-import rgb_controller as core
+from backend import rgb_controller as core
 
 
 class ScreenSampler:

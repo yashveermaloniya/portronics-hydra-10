@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-import rgb_controller as core
+from backend import rgb_controller as core
 
 
 def app_dir() -> Path:

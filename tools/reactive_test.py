@@ -25,7 +25,7 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import rgb_controller as core  # noqa: E402
+from backend import rgb_controller as core  # noqa: E402
 
 
 def run_screen(seconds: float = 10.0):

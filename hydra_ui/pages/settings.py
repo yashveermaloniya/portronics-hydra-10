@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-import rgb_controller as core
+from backend import rgb_controller as core
 from hydra_ui import profiles
 
 VERSION = "2.0"

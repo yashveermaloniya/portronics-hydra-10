@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-import rgb_controller as core
+from backend import rgb_controller as core
 from hydra_ui import profiles
 from hydra_ui.dialogs import music_permission
 from hydra_ui.extras import AudioReactive, ScreenSampler
