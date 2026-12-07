@@ -9,65 +9,83 @@ from PySide6.QtWidgets import QApplication
 
 PALETTES: dict[str, dict[str, str]] = {
     "dark": {
-        "bg": "#1B1B1D",
+        "bg": "#1A1A1C",
         "panel": "#232326",
         "panel2": "#2A2A2E",
-        "border": "#3A3A40",
-        "text": "#F4F4F5",
+        "border": "#34343A",
+        "text": "#F2F2F4",
         "muted": "#9A9AA5",
-        "accent": "#7C5CFC",
+        "accent": "#A855F7",
         "accent_soft": "#C4B5FD",
         "accent_text": "#FFFFFF",
-        "ok": "#4ADE80",
-        "warn": "#F59E0B",
-        "danger": "#F87171",
+        "pill_active": "#A855F7",
+        "pill_active_text": "#FFFFFF",
+        "ok": "#3DDC84",
+        "warn": "#F5A524",
+        "danger": "#FF5C5C",
         "input": "#1F1F22",
         "hover": "#303036",
         "selection": "#3A2F66",
-        "glow": "#7C5CFC",
+        "glow": "#8B5CF6",
         "shadow": "#000000",
+        "cap": "#1F1F22",
+        "cap_border": "#3C3C44",
+        "cap_text": "#F2F2F4",
     },
     "light": {
-        "bg": "#FFFFFF",
-        "panel": "#F7F7F9",
-        "panel2": "#FFFFFF",
-        "border": "#E5E5EA",
-        "text": "#1B1B1D",
-        "muted": "#6B6B76",
-        "accent": "#6D4AFF",
-        "accent_soft": "#B79CFF",
+        "bg": "#ECEBF0",
+        "panel": "#F5F4F8",
+        "panel2": "#EAE9F0",
+        "border": "#D6D4E0",
+        "text": "#23222B",
+        "muted": "#636172",
+        "accent": "#8B5CF6",
+        "accent_soft": "#A78BFA",
         "accent_text": "#FFFFFF",
-        "ok": "#16A34A",
+        "pill_active": "#8B5CF6",
+        "pill_active_text": "#FFFFFF",
+        "ok": "#22A06B",
         "warn": "#D97706",
-        "danger": "#DC2626",
-        "input": "#FFFFFF",
-        "hover": "#EFEFF3",
-        "selection": "#EDE9FE",
-        "glow": "#6D4AFF",
-        "shadow": "#B4B4C0",
+        "danger": "#E5484D",
+        "input": "#EFEFF4",
+        "hover": "#E3E1EC",
+        "selection": "#E9E3FA",
+        "glow": "#9F7AEA",
+        "shadow": "#ABA9B8",
+        "cap": "#F2F1F6",
+        "cap_border": "#CECCD8",
+        "cap_text": "#252430",
     },
 }
 
 _QSS = Template(
     """
 * {
-    font-family: "Segoe UI Variable", "Segoe UI", "Inter", sans-serif;
+    font-family: "Bahnschrift", "Segoe UI Variable", "Segoe UI", sans-serif;
     outline: none;
 }
 QWidget {
     background: $bg;
     color: $text;
-    font-size: 12px;
+    font-size: 13px;
 }
 QMainWindow, QDialog { background: $bg; }
 QLabel { background: transparent; }
 #TopBar {
     background: $bg;
-    border-bottom: 1px solid $border;
+    border-bottom: 0;
 }
 #StatusStrip {
     background: $bg;
     border-top: 1px solid $border;
+}
+#Footer {
+    background: $bg;
+    border-top: 1px solid $border;
+}
+#Divider {
+    background: $border;
+    border: none;
 }
 #Card {
     background: $panel;
@@ -75,12 +93,23 @@ QLabel { background: transparent; }
     border-radius: 10px;
 }
 #Card QLabel { background: transparent; }
+#TransparentContainer { background: transparent; border: none; }
 #Muted { color: $muted; }
-#Faint { color: $muted; font-size: 11px; }
-#SectionTitle { font-size: 13px; font-weight: 600; }
+#Faint { color: $muted; font-size: 12px; }
+#SectionTitle { font-size: 14px; font-weight: 600; }
 #PageTitle { font-size: 20px; font-weight: 700; }
 #DeviceName { font-size: 13px; font-weight: 600; }
-#Mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 11px; color: $muted; }
+#Mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 12px; color: $muted; }
+#Value { font-size: 13px; color: $text; }
+#Chip {
+    background: $panel2;
+    border: 1px solid $border;
+    border-radius: 9px;
+    padding: 2px 9px;
+    font-size: 11px;
+    color: $muted;
+}
+#Chip[state="live"] { color: $ok; border-color: $ok; }
 #Banner {
     background: $panel;
     border: 1px solid $warn;
@@ -113,6 +142,26 @@ QPushButton[role="ghost"] {
     border: 1px solid $border;
 }
 QPushButton[role="ghost"]:hover { background: $hover; }
+QPushButton[role="ghost"]:disabled { color: $muted; }
+
+QPushButton[role="danger"] {
+    background: transparent;
+    color: $danger;
+    border: 1px solid $danger;
+    font-weight: 600;
+}
+QPushButton[role="danger"]:hover { background: rgba(255, 92, 92, 30); }
+QPushButton[role="danger"]:disabled { color: $muted; border-color: $border; background: transparent; }
+
+QPushButton[role="link"] {
+    background: transparent;
+    border: none;
+    padding: 0 2px;
+    color: $accent;
+    font-size: 11px;
+    text-decoration: underline;
+}
+QPushButton[role="link"]:hover { color: $accent_soft; }
 
 QPushButton[role="pill"] {
     background: transparent;
@@ -124,11 +173,14 @@ QPushButton[role="pill"] {
 }
 QPushButton[role="pill"]:hover { background: $hover; color: $text; }
 QPushButton[role="pill"]:checked {
-    background: $accent;
-    color: $accent_text;
-    border-color: $accent;
+    background: $pill_active;
+    color: $pill_active_text;
+    border-color: $pill_active;
 }
+QPushButton[role="pill"]:checked:hover { background: $pill_active; color: $pill_active_text; }
 QPushButton[role="pill"]:disabled { color: $muted; background: transparent; }
+QPushButton[role="pill"][unsupported="true"] { color: $muted; }
+QPushButton[role="pill"][unsupported="true"]:checked { color: $muted; }
 
 QPushButton[role="subtab"] {
     background: transparent;
@@ -147,15 +199,19 @@ QPushButton[role="mode"] {
     background: $panel2;
     border: 1px solid $border;
     border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 11px;
+    padding: 6px 10px;
+    font-size: 12px;
 }
 QPushButton[role="mode"]:hover { background: $hover; }
 QPushButton[role="mode"]:checked {
-    background: $accent;
-    color: $accent_text;
-    border-color: $accent;
+    background: $pill_active;
+    color: $pill_active_text;
+    border-color: $pill_active;
     font-weight: 600;
+}
+QPushButton[role="mode"]:checked:hover {
+    background: $pill_active;
+    color: $pill_active_text;
 }
 
 QPushButton[role="swatch"] {
@@ -173,6 +229,7 @@ QPushButton[role="icon"] {
     font-size: 15px;
 }
 QPushButton[role="icon"]:hover { background: $hover; border-color: $border; }
+QPushButton[role="icon"]:disabled { color: $muted; background: transparent; }
 
 QPushButton[role="nav"] {
     text-align: left;
@@ -195,6 +252,7 @@ QLineEdit, QSpinBox, QComboBox {
     selection-background-color: $accent;
 }
 QSpinBox { padding-right: 18px; }
+QSpinBox[compact="true"] { padding: 4px 8px; }
 QComboBox::drop-down { border: none; width: 20px; }
 QComboBox QAbstractItemView {
     background: $panel;
@@ -219,16 +277,18 @@ QSlider::groove:horizontal {
 }
 QSlider::sub-page:horizontal { background: $accent; border-radius: 2px; }
 QSlider::handle:horizontal {
-    width: 14px;
-    margin: -5px 0;
-    border-radius: 7px;
-    background: $text;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0;
+    border-radius: 8px;
+    background: #FFFFFF;
     border: 2px solid $accent;
 }
-QSlider::handle:horizontal:hover { background: $accent_soft; }
+QSlider::handle:horizontal:hover { background: $accent_soft; border-color: $accent; }
+QSlider::handle:horizontal:pressed { background: $accent; }
 QSlider::groove:vertical { width: 4px; background: $border; border-radius: 2px; }
 QSlider::add-page:vertical { background: $accent; border-radius: 2px; }
-QSlider::handle:vertical { height: 14px; margin: 0 -5px; border-radius: 7px; background: $text; border: 2px solid $accent; }
+QSlider::handle:vertical { height: 12px; margin: 0 -6px; border-radius: 8px; background: #FFFFFF; border: 2px solid $accent; }
 
 QListWidget {
     background: $input;
@@ -311,6 +371,6 @@ def apply_theme(app: QApplication, name: str) -> dict[str, str]:
 
 
 def app_font() -> QFont:
-    font = QFont("Segoe UI Variable", 9)
+    font = QFont("Bahnschrift", 10)
     font.setStyleStrategy(QFont.PreferAntialias)
     return font

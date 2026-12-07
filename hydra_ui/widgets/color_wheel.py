@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QConicalGradient,
@@ -13,7 +13,14 @@ from PySide6.QtGui import (
     QPen,
     QRadialGradient,
 )
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+_MAX_DIAMETER = 190.0
+_BAR_GAP = 12.0
+_BAR_HEIGHT = 12.0
+_MARGIN_X = 8.0   # accommodates 6.8 px marker radius at x=0 and x=width
+_MARGIN_TOP = 4.0
+_MARGIN_BOT = 4.0
 
 
 class ColorWheel(QWidget):
@@ -25,39 +32,60 @@ class ColorWheel(QWidget):
         self.s = 1.0
         self.v = 1.0
         self._sync = False
-        self.setMinimumSize(170, 190)
+        policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.setSizePolicy(policy)
+        self.setMinimumSize(140, 158)
+        self.setMaximumSize(int(_MAX_DIAMETER + 2 * _MARGIN_X),
+                            int(_MAX_DIAMETER + _BAR_GAP + _BAR_HEIGHT + _MARGIN_TOP + _MARGIN_BOT))
         self.setCursor(Qt.PointingHandCursor)
+
+    # -- sizing -----------------------------------------------------------
+    def sizeHint(self) -> QSize:
+        return QSize(
+            int(_MAX_DIAMETER + 2 * _MARGIN_X),
+            int(_MAX_DIAMETER + _BAR_GAP + _BAR_HEIGHT + _MARGIN_TOP + _MARGIN_BOT),
+        )
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(140, 158)
 
     # -- public -----------------------------------------------------------
     def color(self) -> QColor:
-        return QColor.fromHsv(int(round(self.h)) % 360, int(round(self.s * 255)),
-                              int(round(self.v * 255)))
+        return QColor.fromHsvF(
+            (self.h % 360.0) / 360.0,
+            max(0.0, min(1.0, self.s)),
+            max(0.0, min(1.0, self.v)),
+        )
 
     def set_color(self, color: QColor):
         if not color.isValid():
             return
-        h, s, v, _ = color.getHsv()
+        h, s, v, _ = color.getHsvF()
         self._sync = True
-        if h >= 0:
-            self.h = float(h)
-        self.s = s / 255.0
-        self.v = v / 255.0
+        if h >= 0.0:
+            self.h = float(h * 360.0)
+        self.s = max(0.0, min(1.0, float(s)))
+        self.v = max(0.0, min(1.0, float(v)))
         self._sync = False
         self.update()
 
     # -- geometry ---------------------------------------------------------
     def _wheel_rect(self) -> QRectF:
-        side = max(80.0, min(self.width() - 10.0, self.height() - 36.0))
-        return QRectF((self.width() - side) / 2.0, 2.0, side, side)
+        avail_w = max(80.0, self.width() - 2.0 * _MARGIN_X)
+        avail_h = max(80.0, self.height() - _MARGIN_TOP - _BAR_GAP - _BAR_HEIGHT - _MARGIN_BOT)
+        side = min(_MAX_DIAMETER, avail_w, avail_h)
+        return QRectF((self.width() - side) / 2.0, _MARGIN_TOP, side, side)
 
     def _bar_rect(self) -> QRectF:
         wheel = self._wheel_rect()
-        return QRectF(wheel.left() + 2, wheel.bottom() + 14, wheel.width() - 4, 12)
+        return QRectF(wheel.left(), wheel.bottom() + _BAR_GAP, wheel.width(), _BAR_HEIGHT)
 
     # -- painting ---------------------------------------------------------
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
+        if not self.isEnabled():
+            painter.setOpacity(0.35)
         wheel = self._wheel_rect()
         center = wheel.center()
         radius = wheel.width() / 2.0

@@ -299,5 +299,34 @@ The dashboard now shows this honestly:
 | Start/Stop stay pinned below the scroll area at 1280×800 and 1100×700 | **pass** |
 | Hidden preview boards stop their 30 FPS timer | **pass** |
 
+---
+
+## GUI rebuild — step 2, shell (2026-12-07)
+
+Kreo-style shell only: top bar, pill tabs, theme toggle, receiver status. The
+board, Lighting controls and Key Bindings styling are later steps. No HID
+report was sent during these checks.
+
+| Check | Result |
+|---|---|
+| Top bar shows "Portronics Hydra 10", status dot + text wired to discovery | **pass** |
+| Pills in reference order: Key Bindings · Trigger Settings · Lighting Settings | **pass** |
+| Active pill is charcoal (`#343438` dark, `#4A4A4A` light), not violet | **pass** |
+| Tabs centred on the window (x=450…831, centre 640 at 1280 width) | **pass** |
+| Theme toggle swaps dark/light and re-polishes visible pages | **pass** |
+| Globe icon is disabled with an "English only" tooltip | **pass** |
+| Trigger Settings pill opens a page that states it is unsupported and simulates nothing | **pass** |
+| Page count is 4 (Lighting, Settings, Key Bindings, Trigger) and pill state follows navigation | **pass** |
+| Status strip states the 8–10 FPS limit and "no persistent writes" | **pass** |
+| Offscreen smoke test: navigation, theme swap, shortcut binding, hook on/off, fake stream start/stop | **pass** |
+
+The smoke test needed two fixes before it could run: the fake receiver has to
+provide `product`, `manufacturer`, `usage_page` and `output_ok` (the Settings
+card reads them), and `QMessageBox.warning` is stubbed so a start failure shows
+up as a captured warning instead of a modal dialog. The app code was correct.
+
+Screenshots: `%TEMP%\hydra_step2c\dark.png`, `light.png`, `trigger_dark.png`,
+`trigger_light.png` (1280×800, normal Windows Qt rendering).
+
 
 

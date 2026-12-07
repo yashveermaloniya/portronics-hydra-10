@@ -4,29 +4,32 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QObject, QRectF, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from backend import rgb_controller as core
-from hydra_ui import dialogs
+from hydra_ui import dialogs, remap
 from hydra_ui.extras import ScreenSampler
 from hydra_ui.pages.lighting import LightingPage
 from hydra_ui.pages.settings import SettingsPage
 from hydra_ui.pages.keybindings import KeyBindingsPage
 from hydra_ui.theme import apply_theme, palette
+from hydra_ui.widgets.keyboard import DISPLAY_KEYS
 
 
 class DiscoveryThread(QThread):
@@ -55,7 +58,7 @@ class MiniKeyboard(QWidget):
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        unit = self.width() / 18.0
+        unit = self.width() / 16.5
         key_h = self.height() / 5.0
         edge = QColor(self.tokens["muted"])
         edge.setAlpha(170)
@@ -63,9 +66,37 @@ class MiniKeyboard(QWidget):
         key_fill.setAlpha(60)
         p.setPen(QPen(edge, 0.6))
         p.setBrush(key_fill)
-        for key in core.KEYS:
+        for key in DISPLAY_KEYS:
             rect = QRectF(key.x * unit, key.row * key_h, max(1.4, key.w * unit - 0.8), key_h - 0.8)
             p.drawRoundedRect(rect, 1.1, 1.1)
+        p.end()
+
+
+class GlobeButton(QPushButton):
+    """A small monochrome globe, since the emoji version renders in colour."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setProperty("role", "icon")
+        self.setFixedSize(30, 30)
+        self.setEnabled(False)
+        self.setToolTip("English only — additional languages are not available")
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        colour = self.palette().color(QPalette.ButtonText)
+        p.setPen(QPen(colour, 1.2))
+        cx, cy = self.width() / 2.0, self.height() / 2.0
+        r = 8.0
+        p.drawEllipse(QPointF(cx, cy), r, r)
+        p.drawEllipse(QPointF(cx, cy), r * 0.45, r)
+        p.drawLine(QPointF(cx - r, cy), QPointF(cx + r, cy))
+        p.drawLine(QPointF(cx - r * 0.78, cy - r * 0.45),
+                   QPointF(cx + r * 0.78, cy - r * 0.45))
+        p.drawLine(QPointF(cx - r * 0.78, cy + r * 0.45),
+                   QPointF(cx + r * 0.78, cy + r * 0.45))
         p.end()
 
 
@@ -74,7 +105,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Hydra 10 RGB")
         self.resize(1280, 800)
-        self.setMinimumSize(1100, 700)
+        self.setMinimumSize(1100, 680)
 
         self.state = core.LightingState()
         self.screen = ScreenSampler()
@@ -94,8 +125,13 @@ class MainWindow(QMainWindow):
 
         self._bridge = _Bridge()
         self._bridge.streamError.connect(self._on_stream_error)
+        self._reactive_hook = remap.RemapEngine(on_key_hit=self.state.trigger_key)
+        self._reactive_hook.set_remap_enabled(False)
 
         self._build_ui()
+        self.keybindings_page.remap.set_key_hit_callback(self.state.trigger_key)
+        if QApplication.instance() is not None:
+            QApplication.instance().installEventFilter(self)
         self.apply_theme("dark")
         self._timer = QTimer(self)
         self._timer.setInterval(500)
@@ -171,34 +207,49 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(18, 0, 18, 0)
         lay.setSpacing(10)
 
+        left = QWidget()
+        left_lay = QHBoxLayout(left)
+        left_lay.setContentsMargins(0, 0, 0, 0)
+        left_lay.setSpacing(10)
+        left.setFixedWidth(280)
+
         self.mini = MiniKeyboard()
-        lay.addWidget(self.mini)
+        left_lay.addWidget(self.mini)
 
         name_box = QVBoxLayout()
         name_box.setSpacing(0)
-        name = QLabel("Hydra 10 RGB")
+        name_row = QHBoxLayout()
+        name_row.setSpacing(6)
+        name = QLabel("Portronics Hydra 10")
         name.setObjectName("DeviceName")
-        name_box.addWidget(name)
-        sub = QLabel("Hydra  10 · 3554:FA09")
-        sub.setObjectName("Faint")
-        name_box.addWidget(sub)
-        lay.addLayout(name_box)
+        name_row.addWidget(name)
+        self.reconnect_btn = QPushButton("⇅")
+        self.reconnect_btn.setProperty("role", "icon")
+        self.reconnect_btn.setFixedSize(24, 22)
+        self.reconnect_btn.setToolTip("Reconnect receiver")
+        self.reconnect_btn.clicked.connect(self.discover)
+        name_row.addWidget(self.reconnect_btn)
+        name_row.addStretch(1)
+        name_box.addLayout(name_row)
 
-        dot_row = QHBoxLayout()
-        dot_row.setSpacing(5)
+        status_row = QHBoxLayout()
+        status_row.setSpacing(5)
         self.dot = QLabel("●")
-        self.dot.setStyleSheet("color: #9A9AA5; font-size: 12px;")
-        dot_row.addWidget(self.dot)
+        self.dot.setStyleSheet("color: #9A9AA5; font-size: 10px;")
+        status_row.addWidget(self.dot)
         self.device_status = QLabel("Finding receiver…")
-        self.device_status.setObjectName("Muted")
-        dot_row.addWidget(self.device_status)
-        lay.addSpacing(8)
-        lay.addLayout(dot_row)
+        self.device_status.setObjectName("Faint")
+        status_row.addWidget(self.device_status)
+        status_row.addStretch(1)
+        name_box.addLayout(status_row)
+        left_lay.addLayout(name_box, 1)
+        lay.addWidget(left)
 
         lay.addStretch(1)
 
         tabs = QHBoxLayout()
         tabs.setSpacing(4)
+
         self.light_tab = QPushButton("Lighting Settings")
         self.light_tab.setCheckable(True)
         self.light_tab.setChecked(True)
@@ -213,32 +264,31 @@ class MainWindow(QMainWindow):
         self.bind_tab.clicked.connect(lambda: self.show_page(2))
         tabs.addWidget(self.bind_tab)
 
-        trigger = QPushButton("Trigger Settings")
-        trigger.setProperty("role", "pill")
-        trigger.setEnabled(False)
-        trigger.setToolTip("Not supported on this keyboard")
-        tabs.addWidget(trigger)
         lay.addLayout(tabs)
-
         lay.addStretch(1)
+
+        right = QWidget()
+        right_lay = QHBoxLayout(right)
+        right_lay.setContentsMargins(0, 0, 0, 0)
+        right_lay.setSpacing(6)
+        right_lay.addStretch(1)
+        right.setFixedWidth(280)
 
         self.gear = QPushButton("⚙")
         self.gear.setProperty("role", "icon")
         self.gear.setToolTip("Settings")
         self.gear.clicked.connect(lambda: self._show_settings(0))
-        lay.addWidget(self.gear)
+        right_lay.addWidget(self.gear)
 
-        self.theme_btn = QPushButton("☾")
+        self.theme_btn = QPushButton("☀")
         self.theme_btn.setProperty("role", "icon")
         self.theme_btn.setToolTip("Switch theme")
         self.theme_btn.clicked.connect(self.toggle_theme)
-        lay.addWidget(self.theme_btn)
+        right_lay.addWidget(self.theme_btn)
 
-        info = QPushButton("ⓘ")
-        info.setProperty("role", "icon")
-        info.setToolTip("Safety & about")
-        info.clicked.connect(lambda: self._show_settings(2))
-        lay.addWidget(info)
+        self.globe = GlobeButton()
+        right_lay.addWidget(self.globe)
+        lay.addWidget(right)
         return bar
 
     def _build_status_strip(self) -> QWidget:
@@ -247,7 +297,7 @@ class MainWindow(QMainWindow):
         strip.setFixedHeight(32)
         lay = QHBoxLayout(strip)
         lay.setContentsMargins(18, 0, 18, 0)
-        left = QLabel("Preview only · command 0x88 · no persistent writes")
+        left = QLabel("Preview only · command 0x88 · 8–10 FPS over 2.4 GHz")
         left.setObjectName("Faint")
         lay.addWidget(left)
         lay.addStretch(1)
@@ -288,7 +338,7 @@ class MainWindow(QMainWindow):
         if self.controller is not None:
             self.stop_stream()
         self.device_status.setText("Finding receiver…")
-        self.dot.setStyleSheet("color: #9A9AA5; font-size: 12px;")
+        self.dot.setStyleSheet("color: #9A9AA5; font-size: 10px;")
         self.lighting_page.start_btn.setEnabled(False)
         self.settings_page.start_btn.setEnabled(False)
         self._thread = DiscoveryThread(self)
@@ -301,8 +351,9 @@ class MainWindow(QMainWindow):
             self.receiver_info = info
             self.device_ok = True
             self.banner.setVisible(False)
-            self.device_status.setText("Connected · report 0x13")
-            self.dot.setStyleSheet(f"color: {self._tokens['ok']}; font-size: 12px;")
+            self.device_status.setText("Connected")
+            self.device_status.setToolTip("3554:FA09 · report 0x13")
+            self.dot.setStyleSheet(f"color: {self._tokens['ok']}; font-size: 10px;")
             self.lighting_page.start_btn.setEnabled(True)
             self.settings_page.start_btn.setEnabled(True)
             self.lighting_page.set_page_status("Receiver ready · preview only")
@@ -311,7 +362,8 @@ class MainWindow(QMainWindow):
             self.receiver_info = None
             self.device_ok = False
             self.device_status.setText("Receiver not found")
-            self.dot.setStyleSheet(f"color: {self._tokens['danger']}; font-size: 12px;")
+            self.device_status.setToolTip(err or "")
+            self.dot.setStyleSheet(f"color: {self._tokens['danger']}; font-size: 10px;")
             self.lighting_page.start_btn.setEnabled(False)
             self.settings_page.start_btn.setEnabled(False)
             self.show_banner(
@@ -328,7 +380,7 @@ class MainWindow(QMainWindow):
             self._tokens["muted"] if self._thread and self._thread.isRunning()
             else self._tokens["danger"]
         )
-        self.dot.setStyleSheet(f"color: {colour}; font-size: 12px;")
+        self.dot.setStyleSheet(f"color: {colour}; font-size: 10px;")
 
     def show_banner(self, text: str):
         self.banner_text.setText("⚠  " + text)
@@ -366,6 +418,7 @@ class MainWindow(QMainWindow):
             self.settings_page.set_streaming(True)
             self.lighting_page.set_page_status("Streaming · command 0x88")
             self.settings_page.set_device(self.receiver_info, True, None)
+            self._reactive_hook.start()
         except Exception as exc:
             self.controller = None
             self.show_banner(f"Could not start: {exc}")
@@ -378,6 +431,7 @@ class MainWindow(QMainWindow):
             self.controller.set_rate(self.rate_profile)
 
     def stop_stream(self):
+        self._reactive_hook.stop()
         if self.controller is not None:
             try:
                 self.controller.stop()
@@ -435,7 +489,24 @@ class MainWindow(QMainWindow):
         )
         self.settings_page.set_stats(frames, chunks, self._fps, self._error)
 
+    def eventFilter(self, obj, event):
+        if (
+            event.type() == QEvent.KeyPress
+            and not event.isAutoRepeat()
+            and hasattr(self, "pages")
+            and self.pages.currentIndex() == 0
+        ):
+            focus = QApplication.focusWidget()
+            if not isinstance(focus, (QLineEdit, QSpinBox)):
+                led = remap.VK_TO_LED.get(int(event.nativeVirtualKey()))
+                if led is not None:
+                    self.state.trigger_key(led)
+        return super().eventFilter(obj, event)
+
     def closeEvent(self, event):
+        if QApplication.instance() is not None:
+            QApplication.instance().removeEventFilter(self)
+        self._reactive_hook.stop()
         self.stop_stream()
         self.lighting_page.shutdown()
         self.keybindings_page.shutdown()

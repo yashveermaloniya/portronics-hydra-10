@@ -107,6 +107,7 @@ KEYS: list[Key] = [
 ]
 KEY_LEDS = [k.led for k in KEYS]
 KEY_LED_SET = set(KEY_LEDS)
+KEY_BY_LED = {k.led: k for k in KEYS}
 UNMAPPED = [i for i in range(96) if i not in KEY_LED_SET]
 
 assert len(KEYS) == 68, "layout must contain 68 keys"
@@ -255,8 +256,12 @@ def describe_chunks(chunks: list[bytes]) -> str:
 # --------------------------------------------------------------------------
 # Effects
 # --------------------------------------------------------------------------
-EFFECTS = ("off", "solid", "breathing", "spectrum", "rainbow", "rainbow_wave",
-           "pulse", "per_key", "screen", "music")
+EFFECTS = (
+    "off", "solid", "breathing", "spectrum", "rainbow", "rainbow_wave",
+    "cloud", "neon", "vortex", "flower", "fly", "traversal", "rain",
+    "pulse", "ripple", "ray", "laser", "point", "diffusion",
+    "per_key", "screen", "music",
+)
 
 
 @dataclass
@@ -267,6 +272,8 @@ class LightingState:
     speed: int = 50
     per_key: dict[int, str] = field(default_factory=dict)
     max_chunks: int = MAX_CHUNKS
+    # reactive key hit timestamps (led -> t_ms)
+    key_hits: dict[int, float] = field(default_factory=dict)
     # music values written by the optional audio thread
     level: float = 0.0
     bass: float = 0.0
@@ -275,6 +282,14 @@ class LightingState:
 
     def speed_factor(self) -> float:
         return 0.15 + (max(0, min(100, self.speed)) / 100.0) * 2.35
+
+    def trigger_key(self, led: int, t_ms: float | None = None):
+        now = time.perf_counter() * 1000.0 if t_ms is None else t_ms
+        self.key_hits[led] = now
+        # Prune hits older than 4 seconds
+        cutoff = now - 4000.0
+        for k in [k for k, ts in self.key_hits.items() if ts < cutoff]:
+            del self.key_hits[k]
 
 
 class EffectEngine:
@@ -316,14 +331,31 @@ class EffectEngine:
                     out[led] = scale(hex_to_rgb(value), b)
             return out
 
+        reactive_effects = {"ripple", "ray", "laser", "point", "diffusion"}
+        hits: list[tuple[Key, float]] = []
+        if effect in reactive_effects:
+            hit_now = time.perf_counter() * 1000.0
+            for led, ts in list(state.key_hits.items()):
+                age = (hit_now - ts) * 0.001
+                if 0.0 <= age < 3.0:
+                    k_obj = KEY_BY_LED.get(led)
+                    if k_obj is not None:
+                        hits.append((k_obj, age))
+            if not hits:
+                return out
+
+        t_sec = t_ms * 0.001 * sf
         for key in KEYS:
+            cx = key.x + key.w * 0.5
+            cy = float(key.row)
+            dx = (cx - 8.25) / 8.25
+            dy = (cy - 2.0) / 2.2
+
             if effect == "solid":
                 rgb = base
             elif effect == "breathing":
-                phase = (t_ms * 0.001 * sf) % (2 * math.pi)
-                wave = (math.sin(phase) + 1) / 2
-                rgb = scale(base, b * (0.08 + 0.92 * wave))
-                out[key.led] = rgb
+                wave = (math.sin(t_sec % (2 * math.pi)) + 1) / 2
+                out[key.led] = scale(base, b * (0.08 + 0.92 * wave))
                 continue
             elif effect == "spectrum":
                 rgb = hsv_to_rgb((t_ms * 0.06 * sf) % 360, 1, 1)
@@ -331,13 +363,99 @@ class EffectEngine:
                 rgb = hsv_to_rgb((key.col * 360 + t_ms * 0.03 * sf) % 360, 1, 1)
             elif effect == "rainbow_wave":
                 rgb = hsv_to_rgb((key.row * 40 + key.col * 220 + t_ms * 0.08 * sf) % 360, 0.95, 1)
+            elif effect == "cloud":
+                v1 = math.sin(cx * 0.38 + t_sec * 0.9) * math.cos(cy * 0.75 - t_sec * 0.6)
+                v2 = math.sin((cx + cy) * 0.25 - t_sec * 0.5)
+                hue = (200.0 + 75.0 * (v1 * 0.6 + v2 * 0.4) + t_sec * 18.0) % 360.0
+                sat = 0.55 + 0.30 * (0.5 + 0.5 * v1)
+                val = 0.45 + 0.55 * (0.5 + 0.5 * v2)
+                rgb = hsv_to_rgb(hue, sat, val)
+            elif effect == "neon":
+                wave = math.sin(cx * 0.45 - t_sec * 1.4) + math.cos(cy * 0.8 + t_sec * 1.1)
+                # Snap smoothly across magenta (310), purple (275), cyan (190), blue (225)
+                hue = (265.0 + 75.0 * math.sin(wave * 0.9 + t_sec * 0.8)) % 360.0
+                rgb = hsv_to_rgb(hue, 0.96, 1.0)
+            elif effect == "vortex":
+                angle = math.degrees(math.atan2(dy, dx))
+                dist = math.hypot(dx, dy)
+                hue = (angle + dist * 160.0 - t_sec * 120.0) % 360.0
+                rgb = hsv_to_rgb(hue, 1.0, 1.0)
+            elif effect == "flower":
+                angle = math.atan2(dy, dx)
+                dist = math.hypot(dx, dy)
+                petals = 0.5 + 0.5 * math.sin(6.0 * angle + t_sec * 1.4)
+                bloom = 0.5 + 0.5 * math.sin(dist * 6.5 - t_sec * 2.4)
+                hue = (dist * 140.0 - t_sec * 50.0 + petals * 60.0) % 360.0
+                rgb = hsv_to_rgb(hue, 0.92, bloom * (0.15 + 0.85 * petals))
+            elif effect == "fly":
+                fx = 8.25 + 7.2 * math.sin(t_sec * 1.35)
+                fy = 2.0 + 1.85 * math.sin(t_sec * 2.15 + 0.7)
+                dist = math.hypot(cx - fx, (cy - fy) * 1.4)
+                glow = max(0.0, 1.0 - dist / 2.6) ** 2.0
+                out[key.led] = scale(base, b * glow) if glow > 0.01 else (0, 0, 0)
+                continue
+            elif effect == "traversal":
+                period = 3.2
+                p = (t_sec * 0.75) % period
+                norm = p / (period * 0.5)
+                pos = (norm if norm <= 1.0 else 2.0 - norm) * 16.5
+                dist = abs(cx - pos)
+                glow = max(0.0, 1.0 - dist / 2.2) ** 1.8
+                out[key.led] = scale(base, b * glow) if glow > 0.01 else (0, 0, 0)
+                continue
+            elif effect == "rain":
+                # Deterministic pseudo-random raindrops per key
+                seed = (key.led * 2654435761) & 0xFFFF
+                rate = 0.55 + (seed % 100) / 160.0
+                phase = (t_sec * rate + (seed % 360) / 70.0) % 2.4
+                drop = max(0.0, 1.0 - phase * 1.6) ** 2.2 if phase < 0.75 else 0.0
+                out[key.led] = scale(base, b * drop) if drop > 0.01 else (0, 0, 0)
+                continue
             elif effect == "pulse":
                 dist = math.hypot(key.col - 0.5, (key.row - 2) / 4)
                 phase = t_ms * 0.0035 * sf - dist * 4.2
                 wave = (math.sin(phase) + 1) / 2
-                rgb = scale(base, b * (0.06 + 0.94 * wave))
-                out[key.led] = rgb
+                out[key.led] = scale(base, b * wave)
                 continue
+            elif effect in reactive_effects:
+                intensity = 0.0
+                for hk, age in hits:
+                    hcx = hk.x + hk.w * 0.5
+                    hcy = float(hk.row)
+                    kdist = math.hypot(cx - hcx, (cy - hcy) * 1.15)
+                    decay = max(0.0, 1.0 - age / (1.5 / max(0.4, sf * 0.6)))
+                    if effect == "ripple":
+                        radius = age * (6.5 * sf)
+                        ring = max(0.0, 1.0 - abs(kdist - radius) / 1.35)
+                        intensity = max(intensity, ring * decay)
+                    elif effect == "laser":
+                        if hk.row == key.row:
+                            beam_r = age * (14.0 * sf)
+                            hit_beam = max(0.0, 1.0 - abs(abs(cx - hcx) - beam_r) / 1.8)
+                            core_glow = max(0.0, 1.0 - abs(cx - hcx) / 2.0) * decay
+                            intensity = max(intensity, max(hit_beam * decay, core_glow))
+                    elif effect == "ray":
+                        if hk.row == key.row or abs(cx - hcx) < 0.75:
+                            beam_r = age * (11.0 * sf)
+                            d_axis = abs(cx - hcx) if hk.row == key.row else abs(cy - hcy) * 1.4
+                            hit_beam = max(0.0, 1.0 - abs(d_axis - beam_r) / 1.7)
+                            intensity = max(intensity, hit_beam * decay)
+                    elif effect == "point":
+                        if hk.led == key.led:
+                            intensity = max(intensity, decay)
+                    elif effect == "diffusion":
+                        spread = 1.2 + age * (4.5 * sf)
+                        wash = max(0.0, 1.0 - kdist / spread)
+                        intensity = max(intensity, wash * decay)
+                if intensity <= 0.01:
+                    out[key.led] = (0, 0, 0)
+                    continue
+                if effect == "diffusion":
+                    hue = (cx * 18.0 + t_sec * 45.0) % 360.0
+                    rgb = hsv_to_rgb(hue, 0.85, intensity)
+                else:
+                    out[key.led] = scale(base, b * intensity)
+                    continue
             else:
                 rgb = base
             out[key.led] = scale(rgb, b)
